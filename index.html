@@ -284,6 +284,7 @@
   .imgview-box p { margin: 0; font-size: 14px; text-align: center; }
   .imgview-box img { width: 100%; max-height: calc(100dvh - 180px); object-fit: contain; border: 1px solid var(--line); border-radius: 8px; -webkit-touch-callout: default; user-select: auto; }
   .imgview-box .btn { justify-content: center; height: 46px; }
+  .input.flash { box-shadow: 0 0 0 3px var(--accent-soft, #e3ece8); border-color: var(--accent, #2f5d50); }
   #loading { position: fixed; inset: 0; display: none; place-items: center; background: rgb(238 240 238 / .8); z-index: 20; color: var(--muted); font-weight: 500; }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
 
@@ -1487,6 +1488,21 @@ $('btnNew').onclick = () => { CUR = null; show($('billView'), false); show($('po
 
 // Khởi động ngay: trong khung Apps Script, DOMContentLoaded có thể đã qua trước khi script chạy
 try { boot(); } catch (e) { $('grid').innerHTML = '<div class="empty"><b>Lỗi khởi động</b>' + esc(e.message) + '</div>'; }
+
+/* Nhận dữ liệu từ extension "Lãm Xưởng POS" (bôi đen trong khung chat -> chuột phải -> Đưa vào đơn) */
+window.addEventListener('message', e => {
+  if (!/^chrome-extension:\/\//.test(e.origin)) return;
+  const d = e.data || {}; if (d.type !== 'lx-fill') return;
+  const id = { sdt: 'sdt', ten: 'ten', dc: 'dc', note: 'note' }[d.field], el = id && $(id);
+  if (!el) return;
+  let v = String(d.value || '').replace(/\s+/g, ' ').trim();
+  if (d.field === 'sdt') v = v.replace(/[^\d+]/g, '').replace(/^\+?84(?=\d{9}$)/, '0');
+  el.value = d.field === 'note' && el.value ? el.value + '; ' + v : v;
+  el.dispatchEvent(new Event('input', { bubbles: true }));
+  if (d.field === 'sdt') setTimeout(closeAC, 50);
+  el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 600);
+  toast('Đã điền ' + ({ sdt: 'SĐT', ten: 'tên khách', dc: 'địa chỉ', note: 'ghi chú' }[d.field]));
+});
 </script>
 </body>
 </html>
