@@ -474,7 +474,7 @@
         <div class="field cocf">
           <label for="coc">Tiền cọc</label>
           <div class="coc-row">
-            <span class="cocmode" role="group" aria-label="Loại cọc"><button type="button" data-mode="paid" class="on" aria-pressed="true">Đã nhận</button><button type="button" data-mode="req" aria-pressed="false">Yêu cầu cọc</button></span>
+            <span class="cocmode" role="group" aria-label="Loại cọc"><button type="button" data-mode="paid" aria-pressed="false">Đã nhận</button><button type="button" data-mode="req" class="on" aria-pressed="true">Yêu cầu cọc</button></span>
             <input id="coc" class="input num money" type="text" inputmode="numeric" value="0">
             <span class="quick"><button type="button" data-coc="0.3">30%</button><button type="button" data-coc="0.5">50%</button><button type="button" data-coc="1">Đủ</button></span>
           </div>
@@ -1164,7 +1164,7 @@ if ('IntersectionObserver' in window) {
 $('mbar').onclick = () => $('orderPanel').scrollIntoView({ behavior: 'smooth', block: 'start' });
 if (MQ.addEventListener) MQ.addEventListener('change', () => updateMbar());
 ['giam', 'ship', 'coc'].forEach(id => $(id).addEventListener('input', renderTotals));
-let COC_MODE = 'paid';
+let COC_MODE = 'req';   // mặc định: khách chuyển cọc qua QR, SePay tự ghi nhận. Tiền mặt thì chọn "Đã nhận"
 function setCocMode(m) {
   COC_MODE = m;
   document.querySelectorAll('.cocmode button').forEach(b => { const on = b.dataset.mode === m; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
@@ -1288,7 +1288,7 @@ $('btnClear').onclick = () => {
 function resetForm() {
   CART = [];
   ['sdt', 'ten', 'dc', 'note', 'hen'].forEach(id => { $(id).value = ''; $(id).dataset.auto = ''; });
-  $('kenh').value = ''; $('giam').value = '0'; $('ship').value = '0'; $('coc').value = '0'; $('diem').value = '0'; setCocMode('paid');
+  $('kenh').value = ''; $('giam').value = '0'; $('ship').value = '0'; $('coc').value = '0'; $('diem').value = '0'; setCocMode('req');
   show($('cusTag'), false); hideSuggest(); LOOKUP_SEQ++;
   renderCart(); renderGrid();
 }
