@@ -1332,9 +1332,9 @@ function showBill(b) {
 function qrPlan(b) {
   // còn cọc chưa nhận -> QR cọc; ngược lại QR phần còn lại
   const needDep = (b.canCoc || 0) - (b.coc || 0);
-  if (needDep > 0) return { amt: needDep, dep: true, info: ckInfo('Coc ' + b.ma) };   // cọc thì vẫn cần QR, kể cả đơn COD
+  if (needDep > 0) return { amt: needDep, dep: true, info: ckInfo('SEVQR Coc ' + b.ma) };   // cọc thì vẫn cần QR, kể cả đơn COD
   if (!/khoản/i.test(b.tt || 'Chuyển khoản')) return { amt: 0 };                 // COD / tiền mặt: không cần QR phần còn lại
-  return { amt: b.conlai, dep: false, info: ckInfo(b.ma) };
+  return { amt: b.conlai, dep: false, info: ckInfo('SEVQR ' + b.ma) };   // SEVQR: từ khoá bắt buộc để SePay nhận giao dịch VietinBank
 }
 function bankBlock(b, s) {
   const q = qrPlan(b);
