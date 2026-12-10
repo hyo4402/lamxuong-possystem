@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #f4f2ee; --surface: #fff; --line: #e6e2da; --text: #1d201e; --muted: #737a75;
+    --accent: #2f5d50; --accent-soft: #e3ece8;
+    --st-wait: #b7791f; --st-wait-bg: #fbf1de;
+    --st-make: #2b6cb0; --st-make-bg: #e3eef9;
+    --st-ready: #2f5d50; --st-ready-bg: #e1efe8;
+    --st-done: #8a918c; --st-done-bg: #eeefed;
+    --late: #c53030; --late-bg: #fde8e8;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 13px/1.4 'Be Vietnam Pro', system-ui, sans-serif; color: var(--text); background: var(--bg); height: 100vh; overflow: hidden; }
+  .app { display: grid; grid-template-columns: minmax(0, 1fr) 300px; height: 100vh; }
+  .main { display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 12px 12px 10px; gap: 10px; }
+  .body { flex: 1; min-height: 0; overflow: auto; border-radius: 12px; }
+  @media (max-width: 900px) { body { overflow: auto; height: auto; } .app { grid-template-columns: 1fr; height: auto; } .main { height: 100vh; } .side { border-left: 0; border-top: 1px solid var(--line); } .list { overflow: visible; } }
+  .top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .top h1 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -.01em; min-width: 150px; }
+  .nav { display: flex; gap: 4px; }
+  button { font: inherit; cursor: pointer; border: 1px solid var(--line); background: var(--surface); color: var(--text); border-radius: 8px; height: 32px; padding: 0 12px; }
+  button:hover { border-color: #cfc9bd; }
+  .ico { width: 32px; padding: 0; font-size: 16px; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--surface); }
+  .seg button { border: 0; border-radius: 0; height: 30px; }
+  .seg button.on { background: var(--accent); color: #fff; }
+  .spacer { flex: 1; }
+  .stats { display: flex; gap: 8px; }
+  .stat { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 5px 10px; display: grid; line-height: 1.15; }
+  .stat b { font-size: 16px; }
+  .stat small { color: var(--muted); font-size: 11px; }
+  .stat.late b { color: var(--late); }
+  .grid { min-height: 100%; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  .dow { background: #faf8f4; color: var(--muted); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; padding: 6px 8px; height: 28px; }
+  .grid .head-row { display: contents; }
+  .dow { position: sticky; top: 0; z-index: 1; }
+  .day { background: var(--surface); padding: 6px; display: flex; flex-direction: column; gap: 3px; min-height: 124px; overflow: hidden; cursor: pointer; position: relative; }
+  .day:hover { background: #fcfbf8; }
+  .day.other { background: #faf9f6; }
+  .day.other .dn { color: #b8bdb9; }
+  .day.sel { box-shadow: inset 0 0 0 2px var(--accent); }
+  .dhead { display: flex; align-items: center; justify-content: space-between; }
+  .dn { font-weight: 600; font-size: 12px; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 50%; }
+  .day.today .dn { background: var(--accent); color: #fff; }
+  .cnt { font-size: 11px; color: var(--muted); }
+  .chips { flex: 1; display: flex; flex-direction: column; gap: 2px; min-height: 0; overflow: hidden; }
+  .chip { font-size: 11.5px; padding: 2px 6px; border-radius: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-left: 3px solid; }
+  .more { font-size: 11px; color: var(--muted); padding-left: 4px; }
+  .s-wait { background: var(--st-wait-bg); border-color: var(--st-wait); }
+  .s-make { background: var(--st-make-bg); border-color: var(--st-make); }
+  .s-ready { background: var(--st-ready-bg); border-color: var(--st-ready); }
+  .s-done { background: var(--st-done-bg); border-color: var(--st-done); color: var(--st-done); text-decoration: line-through; }
+  .s-late { background: var(--late-bg); border-color: var(--late); }
+  .week .day { min-height: 100%; overflow: visible; cursor: default; }
+  .week .chips { overflow: visible; gap: 6px; }
+  .wcard { font-size: 11.5px; padding: 5px 7px; border-radius: 6px; border-left: 3px solid; display: grid; gap: 1px; cursor: pointer; }
+  .wcard b { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .wcard span { color: var(--muted); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .dayview { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; align-content: start; padding: 2px; }
+  .dayview .card { background: var(--surface); }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; color: var(--muted); font-size: 11.5px; }
+  .legend span { display: inline-flex; align-items: center; gap: 5px; }
+  .legend i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+  /* side panel */
+  .side { background: var(--surface); border-left: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
+  .side-h { padding: 16px 16px 10px; border-bottom: 1px solid var(--line); }
+  .side-h h2 { margin: 0; font-size: 16px; }
+  .side-h p { margin: 2px 0 0; color: var(--muted); font-size: 12px; }
+  .list { flex: 1; overflow: auto; padding: 10px 12px 16px; display: flex; flex-direction: column; gap: 8px; }
+  .sec { font-size: 11px; font-weight: 700; color: var(--late); text-transform: uppercase; letter-spacing: .05em; margin: 4px 2px 0; }
+  .card { border: 1px solid var(--line); border-radius: 10px; padding: 10px 11px; display: grid; gap: 4px; border-left: 4px solid; }
+  .card .r1 { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+  .card .name { font-weight: 600; }
+  .card .ma { font-size: 11px; color: var(--muted); }
+  .card .sp { color: #3d433f; font-size: 12px; white-space: pre-line; }
+  .card .meta { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 11.5px; color: var(--muted); }
+  .badge { font-size: 10.5px; font-weight: 600; padding: 1px 7px; border-radius: 999px; white-space: nowrap; }
+  .money { font-weight: 600; color: var(--text); }
+  .empty { color: var(--muted); text-align: center; padding: 40px 10px; }
+  #load { position: fixed; inset: 0; display: grid; place-items: center; background: rgb(244 242 238 / .75); font-weight: 500; }
+  #load[hidden] { display: none; }
+</style>
+</head>
+<body>
+<div class="app">
+  <section class="main">
+    <div class="top">
+      <h1 id="title">Tháng</h1>
+      <div class="nav">
+        <button class="ico" id="prev" title="Tháng trước">‹</button>
+        <button id="today">Hôm nay</button>
+        <button class="ico" id="next" title="Tháng sau">›</button>
+      </div>
+      <div class="seg" id="vmode">
+        <button data-v="day">Ngày</button>
+        <button data-v="week">Tuần</button>
+        <button data-v="month" class="on">Tháng</button>
+      </div>
+      <div class="seg" id="filter">
+        <button data-f="open" class="on">Chưa giao</button>
+        <button data-f="all">Tất cả</button>
+      </div>
+      <div class="spacer"></div>
+      <div class="stats">
+        <div class="stat late"><b id="stLate">0</b><small>Quá hẹn</small></div>
+        <div class="stat"><b id="stToday">0</b><small>Giao hôm nay</small></div>
+        <div class="stat"><b id="stWeek">0</b><small>7 ngày tới</small></div>
+      </div>
+      <button class="ico" id="reload" title="Tải lại dữ liệu">⟳</button>
+    </div>
+    <div class="body" id="body"><div class="grid" id="grid"></div></div>
+    <div class="legend">
+      <span><i style="background:var(--st-wait)"></i>Chờ xác nhận</span>
+      <span><i style="background:var(--st-make)"></i>Đang may</span>
+      <span><i style="background:var(--st-ready)"></i>Sẵn sàng giao</span>
+      <span><i style="background:var(--late)"></i>Quá hẹn chưa giao</span>
+      <span><i style="background:var(--st-done)"></i>Đã giao</span>
+    </div>
+  </section>
+  <aside class="side">
+    <div class="side-h"><h2 id="sTitle">Hôm nay</h2><p id="sSub"></p></div>
+    <div class="list" id="list"></div>
+  </aside>
+</div>
+<div id="load">Đang tải đơn…</div>
+<script>
+const $ = id => document.getElementById(id);
+const DOW = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
+const MONTHS = ['Tháng 1', 'Tháng 2', 'Tháng 3', 'Tháng 4', 'Tháng 5', 'Tháng 6', 'Tháng 7', 'Tháng 8', 'Tháng 9', 'Tháng 10', 'Tháng 11', 'Tháng 12'];
+let ORDERS = [], VIEW = new Date(), SEL = null, FILTER = 'open', MODE = 'month';
+const pad = n => String(n).padStart(2, '0');
+const key = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+const TODAY = key(new Date());
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const money = n => (Number(n) || 0).toLocaleString('vi-VN') + 'đ';
+const done = o => o.st === 'Đã giao';
+const late = o => !done(o) && o.hen < TODAY;
+function cls(o) {
+  if (done(o)) return 's-done';
+  if (late(o)) return 's-late';
+  return { 'Chờ xác nhận': 's-wait', 'Đang may': 's-make', 'Sẵn sàng giao': 's-ready' }[o.st] || 's-wait';
+}
+const colorOf = c => ({ 's-wait': 'var(--st-wait)', 's-make': 'var(--st-make)', 's-ready': 'var(--st-ready)', 's-done': 'var(--st-done)', 's-late': 'var(--late)' }[c]);
+const visible = o => FILTER === 'all' || !done(o);
+function byDay() { const m = {}; ORDERS.filter(visible).forEach(o => (m[o.hen] = m[o.hen] || []).push(o)); return m; }
+
+function render() {
+  const g = $('grid'); g.className = 'grid'; g.style.gridTemplateRows = '';
+  if (MODE === 'week') return renderWeek();
+  if (MODE === 'day') return renderDay();
+  const y = VIEW.getFullYear(), mo = VIEW.getMonth();
+  $('title').textContent = MONTHS[mo] + ', ' + y;
+  const first = new Date(y, mo, 1), start = new Date(y, mo, 1 - ((first.getDay() + 6) % 7));
+  const weeks = Math.ceil(((first.getDay() + 6) % 7 + new Date(y, mo + 1, 0).getDate()) / 7);
+  g.style.gridTemplateRows = '28px repeat(' + weeks + ', minmax(124px, 1fr))';
+  const map = byDay();
+  let h = DOW.map(d => '<div class="dow">' + d + '</div>').join('');
+  for (let i = 0; i < weeks * 7; i++) {
+    const d = new Date(start); d.setDate(start.getDate() + i);
+    const k = key(d), list = (map[k] || []).sort(sortO), open = list.filter(o => !done(o)).length;
+    const c = ['day', d.getMonth() !== mo ? 'other' : '', k === TODAY ? 'today' : '', k === SEL ? 'sel' : ''].join(' ');
+    h += '<div class="' + c + '" data-k="' + k + '"><div class="dhead"><span class="dn">' + d.getDate() + '</span>' +
+      (list.length ? '<span class="cnt">' + (open ? open + ' đơn' : '✓') + '</span>' : '') + '</div><div class="chips">' +
+      list.map(o => '<div class="chip ' + cls(o) + '" title="' + esc(o.ten + ' · ' + o.ma) + '">' + esc(o.ten || o.ma) + '</div>').join('') +
+      '</div></div>';
+  }
+  g.innerHTML = h;
+  // chip nào bị khuất thì hiện "+n đơn nữa"
+  g.querySelectorAll('.chips').forEach(box => {
+    const chips = [...box.children]; let hidden = 0;
+    chips.forEach(ch => { if (ch.offsetTop + ch.offsetHeight > box.clientHeight + 1) { ch.style.display = 'none'; hidden++; } });
+    if (hidden) { const last = chips.filter(c => c.style.display !== 'none').pop(); if (last) { last.style.display = 'none'; hidden++; } box.insertAdjacentHTML('beforeend', '<div class="more">+' + hidden + ' đơn nữa</div>'); }
+  });
+  stats(); side();
+}
+function weekStart(d) { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() - (x.getDay() + 6) % 7); return x; }
+const fmtDM = d => d.getDate() + '/' + (d.getMonth() + 1);
+function renderWeek() {
+  const g = $('grid'), s = weekStart(VIEW), e = new Date(s); e.setDate(s.getDate() + 6);
+  $('title').textContent = 'Tuần ' + fmtDM(s) + ' – ' + fmtDM(e) + '/' + e.getFullYear();
+  g.className = 'grid week'; g.style.gridTemplateRows = '28px minmax(100%, auto)';
+  const map = byDay(); let h = '';
+  for (let i = 0; i < 7; i++) { const d = new Date(s); d.setDate(s.getDate() + i); h += '<div class="dow">' + DOW[i] + ' ' + fmtDM(d) + '</div>'; }
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(s); d.setDate(s.getDate() + i); const k = key(d), list = (map[k] || []).sort(sortO), open = list.filter(o => !done(o)).length;
+    h += '<div class="day ' + (k === TODAY ? 'today ' : '') + (k === SEL ? 'sel' : '') + '" data-k="' + k + '"><div class="dhead"><span class="dn">' + d.getDate() + '</span>' + (list.length ? '<span class="cnt">' + (open ? open + ' đơn' : '✓') + '</span>' : '') + '</div><div class="chips">' +
+      list.map(o => '<div class="wcard ' + cls(o) + '"><b>' + esc(o.ten || o.ma) + '</b><span>' + esc(o.sp.split('\n')[0] || o.ma) + '</span>' + (o.conlai > 0 && !done(o) ? '<span style="color:var(--late)">Thu ' + money(o.conlai) + '</span>' : '') + '</div>').join('') + '</div></div>';
+  }
+  g.innerHTML = h; stats(); side();
+}
+function renderDay() {
+  const g = $('grid'), k = key(VIEW), d = VIEW;
+  $('title').textContent = DOW[(d.getDay() + 6) % 7] + ', ' + fmtDM(d) + '/' + d.getFullYear();
+  g.className = 'dayview';
+  const list = ORDERS.filter(o => o.hen === k && visible(o)).sort(sortO);
+  g.innerHTML = list.length ? list.map(card).join('') : '<div class="empty" style="grid-column:1/-1">Ngày này không có đơn hẹn giao.</div>';
+  SEL = k; stats(); side();
+}
+const ST_ORDER = { 'Sẵn sàng giao': 0, 'Đang may': 1, 'Chờ xác nhận': 2, 'Đã giao': 9 };
+function sortO(a, b) { return (ST_ORDER[a.st] ?? 5) - (ST_ORDER[b.st] ?? 5) || a.ma.localeCompare(b.ma); }
+
+function stats() {
+  const t = new Date(), wk = new Date(t); wk.setDate(t.getDate() + 7);
+  const wkK = key(wk), open = ORDERS.filter(o => !done(o));
+  $('stLate').textContent = open.filter(late).length;
+  $('stToday').textContent = open.filter(o => o.hen === TODAY).length;
+  $('stWeek').textContent = open.filter(o => o.hen >= TODAY && o.hen < wkK).length;
+}
+
+function card(o) {
+  const c = cls(o);
+  return '<div class="card" style="border-left-color:' + colorOf(c) + '">' +
+    '<div class="r1"><span class="name">' + esc(o.ten || '(không tên)') + '</span><span class="badge ' + c + '" style="border:0">' + esc(late(o) ? 'Quá hẹn · ' + o.st : o.st) + '</span></div>' +
+    '<div class="ma">' + esc(o.ma) + (o.kenh ? ' · ' + esc(o.kenh) : '') + (late(o) ? ' · hẹn ' + o.hen.split('-').reverse().slice(0, 2).join('/') : '') + '</div>' +
+    (o.sp ? '<div class="sp">' + esc(o.sp) + '</div>' : '') +
+    '<div class="meta">' + (o.sdt ? '<span>📞 ' + esc(o.sdt) + '</span>' : '') + (o.dc ? '<span>📍 ' + esc(o.dc) + '</span>' : '') + '</div>' +
+    '<div class="meta"><span>Tổng <span class="money">' + money(o.tong) + '</span></span>' +
+    (o.conlai > 0 ? '<span>Còn thu <span class="money" style="color:var(--late)">' + money(o.conlai) + '</span></span>' : '<span>Đã thu đủ</span>') +
+    (o.tt ? '<span>' + esc(o.tt) + '</span>' : '') + '</div>' +
+    (o.note ? '<div class="meta">📝 ' + esc(o.note) + '</div>' : '') + '</div>';
+}
+
+function side() {
+  const k = SEL || TODAY, d = new Date(k + 'T00:00:00');
+  const list = ORDERS.filter(o => o.hen === k && visible(o)).sort(sortO);
+  $('sTitle').textContent = (k === TODAY ? 'Hôm nay, ' : DOW[(d.getDay() + 6) % 7] + ', ') + d.getDate() + '/' + (d.getMonth() + 1);
+  const open = list.filter(o => !done(o));
+  $('sSub').textContent = list.length ? open.length + ' đơn cần giao · còn thu ' + money(open.reduce((s, o) => s + (o.conlai || 0), 0)) : 'Không có đơn hẹn giao';
+  let h = list.map(card).join('');
+  const lateList = ORDERS.filter(late).sort((a, b) => a.hen.localeCompare(b.hen));
+  if (k === TODAY && lateList.length) h += '<div class="sec">Quá hẹn chưa giao (' + lateList.length + ')</div>' + lateList.map(card).join('');
+  $('list').innerHTML = h || '<div class="empty">Ngày này không có đơn.</div>';
+}
+
+function load() {
+  $('load').hidden = false;
+  google.script.run.withSuccessHandler(d => { ORDERS = d || []; $('load').hidden = true; render(); })
+    .withFailureHandler(e => { $('load').textContent = 'Lỗi: ' + e.message; }).getSchedule();
+}
+$('grid').addEventListener('click', e => { const c = e.target.closest('.day'); if (!c) return; SEL = c.dataset.k; render(); });
+function step(n) {
+  const y = VIEW.getFullYear(), m = VIEW.getMonth(), d = VIEW.getDate();
+  VIEW = MODE === 'month' ? new Date(y, m + n, 1) : new Date(y, m, d + n * (MODE === 'week' ? 7 : 1));
+  render();
+}
+$('prev').onclick = () => step(-1);
+$('next').onclick = () => step(1);
+$('vmode').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; MODE = b.dataset.v; [...$('vmode').children].forEach(x => x.classList.toggle('on', x === b)); if (SEL && MODE !== 'month') VIEW = new Date(SEL + 'T00:00:00'); render(); });
+$('grid').addEventListener('dblclick', e => { const c = e.target.closest('.day'); if (!c) return; VIEW = new Date(c.dataset.k + 'T00:00:00'); MODE = 'day'; [...$('vmode').children].forEach(x => x.classList.toggle('on', x.dataset.v === 'day')); render(); });
+$('today').onclick = () => { VIEW = new Date(); SEL = null; render(); };
+$('reload').onclick = load;
+$('filter').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; FILTER = b.dataset.f; [...$('filter').children].forEach(x => x.classList.toggle('on', x === b)); render(); });
+window.addEventListener('resize', () => ORDERS.length && render());
+load();
+</script>
+</body>
+</html>
