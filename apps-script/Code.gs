@@ -1023,3 +1023,47 @@ function getSchedule() {
   });
   return out;
 }
+
+/** Mọi đơn (kể cả đã hủy / chưa hẹn ngày) kèm danh sách món, mới nhất trước. Cho màn Đơn hàng trong app. */
+function getOrders(pin) {
+  guard_(pin);
+  const ss = ss_(), dh = table_(ss, 'DH'), c = dh.col, ct = table_(ss, 'CT'), k = ct.col;
+  const lines = {};
+  ct.rows.forEach(function (r) {
+    const id = String(r[k['Mã đơn']]).trim();
+    if (!id) return;
+    const d = r[k['Ngày']];
+    (lines[id] = lines[id] || []).push({ t: d instanceof Date ? d.getTime() : 0, n: String(r[k['Tên SP']] || r[k['SKU']] || ''),
+      q: Number(r[k['SL']]) || 0, p: Number(r[k['Đơn giá']]) || 0, a: Number(r[k['Thành tiền']]) || 0, g: String(r[k['Ghi chú dòng']] || '') });
+  });
+  const val = function (r, h) { return c[h] === undefined || r[c[h]] == null ? '' : r[c[h]]; };
+  const day = function (v) { return v instanceof Date ? Utilities.formatDate(v, TZ, 'yyyy-MM-dd') : ''; };
+  const out = [];
+  dh.rows.forEach(function (r) {
+    const ma = String(val(r, 'Mã đơn')).trim();
+    if (!ma) return;
+    const tao = val(r, 'Ngày tạo'), m = ma.match(/^DH(\d\d)(\d\d)(\d\d)/);
+    const num = function (h) { return Number(val(r, h)) || 0; };
+    out.push({
+      ma: ma, ngay: day(tao) || (m ? '20' + m[1] + '-' + m[2] + '-' + m[3] : ''),   // ô Ngày tạo trống thì lấy ngày trong mã đơn
+      gio: tao instanceof Date ? Utilities.formatDate(tao, TZ, 'HH:mm') : '', hen: day(val(r, 'Ngày hẹn giao')),
+      st: String(val(r, 'Trạng thái')).trim() || TRANG_THAI[0], ttt: String(val(r, 'Trạng thái thanh toán')).trim(),
+      ten: String(val(r, 'Tên KH')), sdt: normPhone_(val(r, 'SĐT')), dc: String(val(r, 'Địa chỉ giao')), kenh: String(val(r, 'Kênh')),
+      tt: String(val(r, 'Thanh toán')), note: String(val(r, 'Ghi chú')),
+      giam: num('Giảm giá'), ship: num('Phí ship'), tong: num('Tổng'), coc: num('Đã cọc'), conlai: num('Còn lại'),
+      items: orderLines_(lines[ma] || [], num('Tạm tính'))
+    });
+  });
+  return out.sort(function (a, b) { return b.ngay.localeCompare(a.ngay) || b.ma.localeCompare(a.ma); });
+}
+
+/** Mã đơn từng bị dùng lại thì ChiTietDon có dòng của cả 2 đơn: chỉ lấy lần ghi sau cùng, nếu lần đó mới khớp Tạm tính. */
+function orderLines_(ls, tam) {
+  const sum = function (a) { return a.reduce(function (s, l) { return s + l.a; }, 0); };
+  if (sum(ls) !== tam) {
+    const last = Math.max.apply(null, ls.map(function (l) { return l.t; }).concat(0));
+    const only = ls.filter(function (l) { return l.t === last; });
+    if (sum(only) === tam) ls = only;
+  }
+  return ls.map(function (l) { return { n: l.n, q: l.q, p: l.p, a: l.a, g: l.g }; });
+}

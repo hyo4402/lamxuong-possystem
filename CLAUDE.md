@@ -27,6 +27,7 @@ SePay (biến động số dư VietinBank) → n8n (integrations/n8n) → Api.gs
 |---|---|
 | `index.html` | Trang tạo đơn trên GitHub. Sinh ra từ `apps-script/Popup.html` (xem "Đồng bộ Popup → index") |
 | `lich.html` | Lịch giao hàng trên GitHub, xem được trên điện thoại |
+| `don.html` | Màn Đơn hàng trong app: lọc theo ngày đặt / hẹn giao / trạng thái, bấm vào đơn xem chi tiết. Chỉ xem, gọi `getOrders` |
 | `baocao.html` | Dashboard chủ shop trên GitHub, dùng PIN `ma_pin_chu` |
 | `bridge.js`, `config.js` | Cầu nối gọi API và link API |
 | `app.js`, `app.css`, `sw.js`, `manifest.webmanifest`, `icons/` | App màn hình chính (PWA): thanh tab, mở khi mạng yếu. Chỉ hiện khi mở từ icon. Thêm file giao diện mới thì thêm vào `SHELL` và tăng `CACHE` trong `sw.js` |
@@ -36,7 +37,7 @@ SePay (biến động số dư VietinBank) → n8n (integrations/n8n) → Api.gs
 
 ### Các file trong apps-script
 
-- `Code.gs`: hằng số, setup, mở Sheet, nghiệp vụ tạo đơn `createOrder`, bill, loyalty, combo, `getSchedule`.
+- `Code.gs`: hằng số, setup, mở Sheet, nghiệp vụ tạo đơn `createOrder`, bill, loyalty, combo, `getSchedule`, `getOrders`.
 - `Api.gs`: `doPost`, bảng lệnh `API_FNS`, PIN và khoá chống dò sai, chống tạo trùng đơn qua `rid`, `sepayIn_`.
 - `Report.gs`: báo cáo kinh doanh và chân dung khách, ghi vào tab `BaoCao` / `_bc_data`.
 - `Dashboard.gs` + `Dashboardreport.html`: trang dashboard (`?page=baocao`, PIN chủ shop).

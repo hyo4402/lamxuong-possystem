@@ -8,6 +8,7 @@
     const TABS = [
       ['./', 'index.html', 'Tạo đơn', '<path d="M6 2.5h12v19l-3-2-3 2-3-2-3 2z"/><path d="M9.5 8h5M9.5 12h5"/>'],
       ['lich.html', 'lich.html', 'Lịch giao', '<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 2.8V7M16 2.8V7"/>'],
+      ['don.html', 'don.html', 'Đơn hàng', '<path d="M9 6h11.5M9 12h11.5M9 18h11.5M3.5 6H5M3.5 12H5M3.5 18H5"/>'],
       ['baocao.html', 'baocao.html', 'Báo cáo', '<path d="M4 20.5h16M7 17v-5M12 17V6M17 17v-8"/>']
     ];
     const nav = document.createElement('nav');

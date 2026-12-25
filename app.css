@@ -4,7 +4,7 @@ html.lx { --tab: calc(54px + env(safe-area-inset-bottom)); scroll-padding-bottom
 html.lx body { height: auto; min-height: 100%; padding-top: env(safe-area-inset-top); padding-bottom: var(--tab); -webkit-tap-highlight-color: transparent; }
 html.lx .lx-tabs {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 18; height: var(--tab); padding-bottom: env(safe-area-inset-bottom);
-  display: grid; grid-template-columns: repeat(3, 1fr); background: #fbfcfb; border-top: 1px solid #dfe3df;
+  display: grid; grid-template-columns: repeat(4, 1fr); background: #fbfcfb; border-top: 1px solid #dfe3df;
 }
 .lx-tabs a { display: grid; place-content: center; justify-items: center; gap: 2px; color: #59605b; text-decoration: none; font: 500 11px/1.2 'Be Vietnam Pro', system-ui, sans-serif; }
 .lx-tabs a.on { color: #2f5d4e; font-weight: 700; }
