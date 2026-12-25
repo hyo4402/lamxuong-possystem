@@ -1273,7 +1273,7 @@ function hideSuggest() { show($('cusSuggest'), false); }
 ['ten', 'dc', 'kenh'].forEach(id => $(id).addEventListener('input', () => $(id).dataset.auto = ''));
 
 /* ---------- LƯU ĐƠN ---------- */
-let clearArmed = 0;
+let clearArmed = 0, henWarned = 0;
 $('btnClear').onclick = () => {
   // bấm 2 lần để xoá, tránh dùng confirm() (hộp thoại chặn trình duyệt)
   if (CART.length && Date.now() - clearArmed > 2500) {
@@ -1292,6 +1292,11 @@ $('btnSave').onclick = () => {
   if (BUSY || !CART.length) return;
   const raw = $('sdt').value.trim(), sdt = normPhone(raw);
   if (raw && sdt.length !== 10) { $('sdt').focus(); return toast('Số điện thoại chưa đúng, cần 10 số', true); }
+  if (!$('hen').value && Date.now() - henWarned > 6000) {
+    henWarned = Date.now(); $('hen').focus();
+    return toast('Chưa chọn ngày hẹn giao. Bấm Lưu lần nữa nếu đơn không hẹn ngày', true);
+  }
+  henWarned = 0;
   const t = calc();
   BUSY = true; setBtn('btnSave', 'ph-floppy-disk', 'Đang lưu...', true);
   const payload = {

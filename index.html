@@ -3,7 +3,7 @@
 <head>
 <title>Tạo đơn hàng</title>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <!--
   Design read: công cụ nhập đơn nội bộ cho chủ shop đồ may handmade, dùng lặp lại mỗi ngày.
   Ngôn ngữ: tiện dụng, yên tĩnh, chữ to rõ. Native CSS (Apps Script không có build step).
@@ -284,6 +284,11 @@
   .imgview-box p { margin: 0; font-size: 14px; text-align: center; }
   .imgview-box img { width: 100%; max-height: calc(100dvh - 180px); object-fit: contain; border: 1px solid var(--line); border-radius: 8px; -webkit-touch-callout: default; user-select: auto; }
   .imgview-box .btn { justify-content: center; height: 46px; }
+  .search { position: relative; }
+  .search #q { padding-right: 108px; }
+  .search .lich-link .ph { position: static; transform: none; color: inherit; font-size: 16px; pointer-events: none; }
+  .lich-link { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); display: inline-flex; align-items: center; gap: 5px; padding: 0 10px; height: 32px; border-radius: 8px; background: var(--accent-soft, #e3ece8); color: var(--accent, #2f5d50); font-size: 12.5px; font-weight: 600; text-decoration: none; white-space: nowrap; }
+  @media (max-width: 520px) { .lich-link span { display: none; } .search #q { padding-right: 52px; } }
   .input.flash { box-shadow: 0 0 0 3px var(--accent-soft, #e3ece8); border-color: var(--accent, #2f5d50); }
   #loading { position: fixed; inset: 0; display: none; place-items: center; background: rgb(238 240 238 / .8); z-index: 20; color: var(--muted); font-weight: 500; }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
@@ -407,6 +412,15 @@
     #bill { box-shadow: none; }
   }
 </style>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Lãm Xưởng">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#eef0ee">
+<link rel="stylesheet" href="app.css">
 </head>
 <body>
 
@@ -431,6 +445,7 @@
     <div class="search">
       <i class="ph ph-magnifying-glass" aria-hidden="true"></i>
       <input id="q" class="input" placeholder="Tìm theo tên hoặc mã SKU, Enter để thêm" autocomplete="off" aria-label="Tìm sản phẩm">
+      <a class="lich-link" href="lich.html" title="Lịch giao hàng" aria-label="Lịch giao hàng"><i class="ph ph-calendar-blank" aria-hidden="true"></i><span>Lịch giao</span></a>
     </div>
     <div id="cats" class="cats" role="tablist" aria-label="Danh mục"></div>
     </div>
@@ -561,10 +576,11 @@
 
 <script src="config.js"></script>
 <script src="bridge.js"></script>
+<script src="app.js"></script>
 <script>
 const BOOT = { mode: 'pos', web: true };
 const INIT = { needPin: true };
-let P = [], C = [], SHOP = {}, PROMOS = [], LOY = { cfg: { per: 10000, val: 200, cap: 0.5 }, tiers: [], map: {} }, CART = [], CAT = 'Tất cả', BUSY = false, CUR = null;
+let P = [], C = [], SHOP = {}, PROMOS = [], LOY = { cfg: { per: 10000, val: 200, cap: 0.5 }, tiers: [], map: {} }, CART = [], CAT = 'Tất cả', BUSY = false, CUR = null, RID = '';
 const IMG_CACHE = {};
 const $ = id => document.getElementById(id);
 const money = n => (Math.round(Number(n) || 0)).toLocaleString('vi-VN') + 'đ';
@@ -685,7 +701,8 @@ function initPos(d) {
   $('tt').innerHTML = d.lists.THANH_TOAN.map(k => `<option>${esc(k)}</option>`).join('');
   $('grid').removeAttribute('aria-busy');
   buildGroups(); renderCats(); renderGrid(); renderCart();
-  $('q').focus();
+  restoreDraft();
+  if (!window.LX_APP) $('q').focus();
 }
 /* ---------- MÃ PIN (trang nhân viên) ---------- */
 function askPin(msg) {
@@ -1003,6 +1020,7 @@ function addToCart(sku, qty, note) {
   renderCart(); renderGrid();
 }
 function renderCart() {
+  RID = ''; saveDraft();
   const qty = CART.reduce((s, l) => s + l.qty, 0);
   $('cartCount').textContent = qty + ' món'; show($('cartCount'), qty > 0);
   if (!CART.length) {
@@ -1276,8 +1294,45 @@ function showCustomer(p, fromServer) {
 function hideSuggest() { show($('cusSuggest'), false); }
 ['ten', 'dc', 'kenh'].forEach(id => $(id).addEventListener('input', () => $(id).dataset.auto = ''));
 
+/* ---------- NHÁP (chỉ khi chạy dạng app) ----------
+   iPhone hay tắt app chạy nền, và chuyển tab là tải trang mới -> giữ đơn đang nhập để mở lại không mất. */
+const DRAFT_KEY = 'pos_draft', DRAFT_F = ['sdt', 'ten', 'dc', 'kenh', 'tt', 'hen', 'note', 'giam', 'ship', 'coc', 'diem'];
+let DRAFT_ON = false, DRAFT_T = 0;
+function saveDraft(now) {
+  if (!DRAFT_ON) return;
+  clearTimeout(DRAFT_T);
+  const write = () => {
+    try {
+      if (!CART.length && !$('sdt').value && !$('ten').value) return localStorage.removeItem(DRAFT_KEY);
+      const f = {}; DRAFT_F.forEach(id => { f[id] = $(id).value; });
+      localStorage.setItem(DRAFT_KEY, JSON.stringify({ t: Date.now(), cart: CART, f, coc: COC_MODE, rid: RID }));
+    } catch (e) {}
+  };
+  if (now) write(); else DRAFT_T = setTimeout(write, 250);
+}
+function restoreDraft() {
+  if (!window.LX_APP) return;
+  let d = null; try { d = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null'); } catch (e) {}
+  if (d && Date.now() - d.t < 12 * 36e5) {
+    CART = (d.cart || []).filter(l => P.some(p => p.sku === l.sku));
+    DRAFT_F.forEach(id => { if (d.f && d.f[id] != null) $(id).value = d.f[id]; });
+    setCocMode(d.coc === 'paid' ? 'paid' : 'req');
+    renderCart(); renderGrid(); recheckPhone();
+    if (d.f) { $('diem').value = d.f.diem || '0'; renderTotals(); }
+    RID = d.rid || '';
+    if (CART.length) toast('Đã mở lại đơn đang nhập dở');
+  }
+  DRAFT_ON = true;
+}
+const draftEdit = () => { if (!BUSY) RID = ''; saveDraft(); };
+document.addEventListener('input', draftEdit); document.addEventListener('change', draftEdit);
+window.addEventListener('pagehide', () => saveDraft(true));
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) saveDraft(true); else if (Date.now() - LAST_SYNC > 120000) refreshData();
+});
+
 /* ---------- LƯU ĐƠN ---------- */
-let clearArmed = 0;
+let clearArmed = 0, henWarned = 0;
 $('btnClear').onclick = () => {
   // bấm 2 lần để xoá, tránh dùng confirm() (hộp thoại chặn trình duyệt)
   if (CART.length && Date.now() - clearArmed > 2500) {
@@ -1296,12 +1351,19 @@ $('btnSave').onclick = () => {
   if (BUSY || !CART.length) return;
   const raw = $('sdt').value.trim(), sdt = normPhone(raw);
   if (raw && sdt.length !== 10) { $('sdt').focus(); return toast('Số điện thoại chưa đúng, cần 10 số', true); }
+  if (!$('hen').value && Date.now() - henWarned > 6000) {
+    henWarned = Date.now(); $('hen').focus();
+    return toast('Chưa chọn ngày hẹn giao. Bấm Lưu lần nữa nếu đơn không hẹn ngày', true);
+  }
+  henWarned = 0;
   const t = calc();
   BUSY = true; setBtn('btnSave', 'ph-floppy-disk', 'Đang lưu...', true);
+  if (!RID) RID = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  saveDraft(true);   // lưu cả rid: app bị tắt giữa chừng, mở lại bấm Lưu vẫn không tạo đơn trùng
   const payload = {
     customer: { sdt, ten: $('ten').value, dc: $('dc').value, kenh: $('kenh').value },
     items: CART.map(l => ({ sku: l.sku, qty: l.qty, price: l.price, note: l.note })),
-    rid: Date.now().toString(36) + Math.random().toString(36).slice(2, 8),   // mã chống tạo trùng khi gửi lại
+    rid: RID,   // mã chống tạo trùng khi gửi lại
     giam: t.giam, diem: t.loy.used, ship: t.ship, coc: t.coc || t.canCoc, cocMode: COC_MODE, tt: $('tt').value, hen: $('hen').value, note: $('note').value
   };
   const done = () => { BUSY = false; setBtn('btnSave', 'ph-floppy-disk', 'Lưu đơn'); renderTotals(); };

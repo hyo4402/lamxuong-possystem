@@ -1,0 +1,29 @@
+/* Chỉ áp dụng khi mở từ icon trên màn hình chính (class "app" do app.js gắn). Trên web và extension giữ nguyên. */
+.lx-tabs { display: none; }
+html.app { --tab: calc(54px + env(safe-area-inset-bottom)); scroll-padding-bottom: calc(var(--tab) + 12px); -webkit-text-size-adjust: 100%; }
+html.app body { height: auto; min-height: 100%; padding-top: env(safe-area-inset-top); padding-bottom: var(--tab); -webkit-tap-highlight-color: transparent; }
+html.app .lx-tabs {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 18; height: var(--tab); padding-bottom: env(safe-area-inset-bottom);
+  display: grid; grid-template-columns: repeat(3, 1fr); background: #fbfcfb; border-top: 1px solid #dfe3df;
+}
+.lx-tabs a { display: grid; place-content: center; justify-items: center; gap: 2px; color: #59605b; text-decoration: none; font: 500 11px/1.2 'Be Vietnam Pro', system-ui, sans-serif; }
+.lx-tabs a.on { color: #2f5d4e; font-weight: 700; }
+.lx-tabs svg { width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+/* Màn nhập PIN chừa thanh tab để còn chuyển trang */
+html.app .pin-gate, html.app .gate, html.app .pin { bottom: var(--tab); }
+/* Trang tạo đơn */
+html.app .lich-link, html.app .back { display: none; }
+html.app .search #q { padding-right: 12px; }
+html.app #btnPrint { display: none; }
+html.app #toast { bottom: calc(var(--tab) + 14px); }
+html.app body.pk-open #toast { bottom: auto; top: calc(env(safe-area-inset-top) + 14px); }
+html.app .pk-body { padding-bottom: calc(18px + env(safe-area-inset-bottom)); }
+html.app .billview { height: calc(100dvh - var(--tab) - env(safe-area-inset-top)); }
+@media (max-width: 860px) {
+  html.app .search-wrap, html.app .billbar { top: env(safe-area-inset-top); }
+  html.app body.has-mbar { padding-bottom: calc(var(--tab) + 76px); }
+  html.app .mbar { bottom: calc(var(--tab) + 10px); }
+}
+@media print { .lx-tabs { display: none !important; } }
+@media (min-width: 701px) { html.app .app { height: calc(100dvh - var(--tab) - env(safe-area-inset-top)); } }
+@media (min-width: 861px) { html.app .pos, html.app .order { height: calc(100dvh - var(--tab) - env(safe-area-inset-top)); } }

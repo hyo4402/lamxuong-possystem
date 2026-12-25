@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "Lãm Xưởng POS",
+  "version": "1.0",
+  "description": "Mở trang tạo đơn Lãm Xưởng ở khung bên phải, cạnh khung chat Facebook / Instagram / Threads.",
+  "permissions": ["sidePanel", "contextMenus"],
+  "background": { "service_worker": "background.js" },
+  "side_panel": { "default_path": "panel.html" },
+  "action": { "default_title": "Mở Lãm Xưởng POS", "default_icon": { "16": "icon16.png", "48": "icon48.png", "128": "icon128.png" } },
+  "icons": { "16": "icon16.png", "48": "icon48.png", "128": "icon128.png" },
+  "commands": {
+    "_execute_action": { "suggested_key": { "default": "Alt+Shift+P" }, "description": "Mở / đóng POS" }
+  }
+}

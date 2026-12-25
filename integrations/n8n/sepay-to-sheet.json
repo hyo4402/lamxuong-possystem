@@ -1,0 +1,101 @@
+{
+  "name": "SePay → Lãm Xưởng POS (v3, không còn báo lỗi giả)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "<WEBHOOK_PATH>",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "a1f0c1d2-0001-4b6e-9c11-000000000001",
+      "name": "SePay gửi tiền vào",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "5d0e3c7a-sepay-lamxuong"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://script.google.com/macros/s/AKfycbyErEt7rBUFrEgPiOOkTW_8mS5z3AbYvLGrN2ClZy67Ph8cec4qKWzZdvJI5R-h0wA5/exec",
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "text/plain",
+        "body": "={{ JSON.stringify({ fn: 'sepayIn', args: [ $json.body, '<SEPAY_KEY>' ] }) }}",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": true,
+              "maxRedirects": 5
+            }
+          },
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 60000
+        }
+      },
+      "id": "a1f0c1d2-0002-4b6e-9c11-000000000002",
+      "name": "Ghi vào Sheet (Apps Script)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        260,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { success: true } }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "a1f0c1d2-0004-4b6e-9c11-000000000004",
+      "name": "Trả SePay: thành công",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        520,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "SePay gửi tiền vào": {
+      "main": [
+        [
+          {
+            "node": "Ghi vào Sheet (Apps Script)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ghi vào Sheet (Apps Script)": {
+      "main": [
+        [
+          {
+            "node": "Trả SePay: thành công",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

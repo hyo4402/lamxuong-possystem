@@ -1,0 +1,112 @@
+# Lãm Xưởng POS — hướng dẫn cho Claude Code
+
+POS cho shop vải handmade **Lãm Xưởng**. Dữ liệu nằm trong một **Google Sheet**, phần máy chủ chạy bằng **Apps Script** gắn với Sheet đó, còn giao diện nhân viên đặt trên **GitHub Pages**. Người dùng nói tiếng Việt, nên mọi chữ hiện ra giao diện đều viết bằng tiếng Việt.
+
+## Kiến trúc
+
+```
+Nhân viên (điện thoại / laptop)
+  ├─ GitHub Pages: index.html (tạo đơn) · lich.html (lịch giao) · baocao.html (dashboard chủ shop)
+  │     └─ bridge.js giả lập google.script.run → POST {fn, args, pin} (text/plain, không preflight)
+  │           → Apps Script Web App /exec (doPost trong apps-script/Api.gs)
+  ├─ Trong Google Sheet: menu 🧾 Đơn hàng → Popup.html (tạo đơn), LichGiao.html (lịch), Dashboardreport.html
+  └─ Chrome extension (integrations/chrome-extension): mở index.html ở side panel cạnh khung chat FB/IG,
+        chuột phải "Đưa vào đơn" → postMessage {type:'lx-fill', field, value} vào iframe POS
+
+SePay (biến động số dư VietinBank) → n8n (integrations/n8n) → Api.gs sepayIn_ → cập nhật DonHang + ghi tab ThanhToan
+```
+
+- **Link API (/exec)** nằm trong `config.js` (`API_URL`) và trong workflow n8n. Một deployment duy nhất, ID bắt đầu `AKfycbyErEt7…`, cấu hình "Thực thi: Tôi, Ai có quyền: Bất kỳ ai". Cập nhật code thì **sửa deployment này → Phiên bản mới**, không tạo deployment mới, vì làm vậy sẽ đổi link.
+- **Script ID:** `1nc0DbHJgxAYAaX33Py-ZYPvOOZfrUwFmcICbXjYGtpHreLFlkmX63N_o`
+- **Spreadsheet ID:** không ghi ở đây vì repo công khai. Xem trên thanh địa chỉ khi mở Sheet.
+- **Múi giờ:** Sheet và script đều là `Asia/Ho_Chi_Minh` (hằng `TZ`). Ngày hẹn giao phải tạo bằng `Utilities.parseDate(..., TZ, 'yyyy-MM-dd')`, **không dùng** `new Date(y,m,d)`. Bản cũ dùng cách này và bị lệch 1 ngày. **Không gọi `setSpreadsheetTimeZone` khi lưu đơn**: Google trả tên múi giờ là `Asia/Saigon`, nên so chuỗi với `TZ` luôn khác; nghi đây là lý do ô ngày bị trống (đơn 21–24/12/2026). `ensureDates_` đọc lại dòng vừa ghi để tự vá.
+
+## Cấu trúc thư mục
+
+| Đường dẫn | Vai trò |
+|---|---|
+| `index.html` | Trang tạo đơn trên GitHub. Sinh ra từ `apps-script/Popup.html` (xem "Đồng bộ Popup → index") |
+| `lich.html` | Lịch giao hàng trên GitHub, xem được trên điện thoại. Cần triển khai API, xem TODO #1 |
+| `baocao.html` | Dashboard chủ shop trên GitHub, dùng PIN `ma_pin_chu` |
+| `bridge.js`, `config.js` | Cầu nối gọi API và link API |
+| `app.js`, `app.css`, `sw.js`, `manifest.webmanifest`, `icons/` | App màn hình chính (PWA): thanh tab, mở khi mạng yếu. Chỉ hiện khi mở từ icon. Thêm file giao diện mới thì thêm vào `SHELL` và tăng `CACHE` trong `sw.js` |
+| `apps-script/*.gs, *.html` | Mã nguồn Apps Script. `Code.gs`, `Api.gs`, `Popup.html` đã sửa ngày 25/12/2026 và **chưa dán lên bản đang chạy**; các file khác khớp bản chạy ngày 10/12/2026 |
+| `integrations/n8n/sepay-to-sheet.json` | Workflow v3: Webhook → HTTP gọi Apps Script → trả `{success:true}`. `<SEPAY_KEY>` đã được thay bằng chỗ trống |
+| `integrations/chrome-extension/` | Extension MV3 (side panel + menu chuột phải) |
+
+### Các file trong apps-script
+
+- `Code.gs`: hằng số, setup, mở Sheet, nghiệp vụ tạo đơn `createOrder`, bill, loyalty, combo, `getSchedule`.
+- `Api.gs`: `doPost`, bảng lệnh `API_FNS`, PIN và khoá chống dò sai, chống tạo trùng đơn qua `rid`, `sepayIn_`.
+- `Report.gs`: báo cáo kinh doanh và chân dung khách, ghi vào tab `BaoCao` / `_bc_data`.
+- `Dashboard.gs` + `Dashboardreport.html`: trang dashboard (`?page=baocao`, PIN chủ shop).
+- `Popup.html`: giao diện tạo đơn (chọn biến thể, combo, cọc, QR, bill).
+- `LichGiao.html`: lịch giao trong Sheet, dạng hộp thoại, chế độ Ngày/Tuần/Tháng.
+
+## Dữ liệu (các tab trong Sheet)
+
+Code luôn đọc cột **theo tên tiêu đề**, không theo vị trí (xem `table_`, `toRow_`). Được đổi thứ tự cột, **không được đổi tên tiêu đề**.
+
+| Tab | Cột chính |
+|---|---|
+| `SanPham` | SKU, Tên SP, Danh mục, Giá bán, Tồn kho, Ngừng bán, Ảnh, Mô tả. Cột thêm: Nhóm SP, Màu / Mẫu, Size / Quy cách. Các dòng cùng Nhóm SP gộp thành 1 thẻ có bộ chọn biến thể |
+| `KhachHang` | Mã KH, Tên KH, SĐT, Địa chỉ, Kênh (kênh đầu tiên), Ngày tạo, Số đơn, Tổng chi tiêu (**không gồm ship**), Đơn gần nhất, Ghi chú, Hạng, Điểm |
+| `DonHang` | Mã đơn (`DHyyMMdd-NNN`), Ngày tạo, Mã KH, Tên KH, SĐT, Địa chỉ giao, Sản phẩm, Tạm tính, Giảm giá, Phí ship, Tổng, Đã cọc, Còn lại, Thanh toán, **Trạng thái**, **Ngày hẹn giao**, Ghi chú, Link bill, Kênh, Giảm KM, Khuyến mãi, Hạng, Giảm hạng, Điểm dùng, Giảm điểm, Điểm cộng, Cần cọc, **Trạng thái thanh toán** |
+| `ChiTietDon` | Mã đơn, Ngày, SKU, Tên SP, SL, Đơn giá, Thành tiền, Ghi chú dòng |
+| `KhuyenMai` | Tên KM, Loại (`Combo (tự áp)`), Nhóm SP, Số lượng, Giá combo, Bật, Ghi chú |
+| `HangThanhVien` | Hạng, Chi tiêu 12 tháng từ, Giảm %, Giảm tối đa trên hàng combo %, Ghi chú |
+| `CauHinh` | Khoá / giá trị, xem `CONFIG_DEFAULT`. Có `ma_pin` (nhân viên), `ma_pin_chu` (chủ), thông tin ngân hàng, cấu hình loyalty |
+| `ThanhToan` | Sổ thu từ SePay: Thời gian, Mã GD SePay (dùng để chống trùng), Mã đơn, Số tiền, Nội dung CK, Ngân hàng, Kết quả |
+
+Hai cột trạng thái tách riêng, **không gộp**:
+- **Trạng thái** (tiến độ đơn): Chờ xác nhận → Đang may → Sẵn sàng giao → Đã giao / Đã hủy. Lịch giao đọc cột này.
+- **Trạng thái thanh toán**: Chưa thanh toán / Đã cọc / Đã thanh toán. Cột này do SePay cập nhật.
+
+Thứ tự tính tiền trong `createOrder`: tạm tính → combo → giảm theo hạng → trừ điểm → giảm tay → + ship.
+
+## Thanh toán QR và SePay
+
+- QR là chuẩn VietQR (EMVCo), POS tự dựng. Nội dung chuyển khoản là `SEVQR DH261207003` hoặc `SEVQR Coc DH…`. **Bắt buộc có `SEVQR`**, thiếu thì SePay không nhận giao dịch của tài khoản VietinBank này.
+- `sepayIn_` dùng regex `/DH(\d{6})(\d{3})/` để tìm mã đơn trong nội dung (đã bỏ ký tự đặc biệt). Hàm này cộng tiền vào "Đã cọc", tính lại "Còn lại", đặt "Trạng thái thanh toán", rồi ghi tab ThanhToan, gồm cả cảnh báo THIẾU CỌC / DƯ. Mã GD SePay trùng thì bỏ qua.
+- Khoá giữa n8n và Apps Script nằm trong Script Properties `SEPAY_KEY`. **Không commit khoá này.**
+- Màn tạo đơn mặc định chọn chế độ cọc **"Yêu cầu cọc"** (`COC_MODE = 'req'`). Chế độ "Đã nhận" chỉ dùng khi khách đưa tiền mặt, nếu không tiền sẽ bị cộng 2 lần.
+- n8n bản v3 **không đọc nội dung trả lời** của Apps Script. Lý do: n8n theo redirect 302 của Apps Script thì trả về object stream thay vì JSON, nên bước kiểm tra cũ luôn đi nhánh false và trả 500 cho SePay.
+
+## Bảo mật
+
+- Mọi lệnh API đều kiểm tra PIN: `guard_(pin)` cho nhân viên, `guardOwner_` cho dashboard. Nhập sai 10 lần trong 10 phút thì API bị khoá 10 phút (`apiGate_`, `apiFail_`).
+- `getImageData` qua API chỉ trả ảnh có trong SanPham hoặc logo.
+- PIN và các khoá **không nằm trong code**. Khoá ở Sheet `CauHinh` hoặc Script Properties.
+
+## Đồng bộ Popup → index
+
+`index.html` = `apps-script/Popup.html` với các thay đổi sau:
+- Bỏ `<base target="_top">`.
+- Gán cứng `BOOT = { mode: 'pos', web: true }` và `INIT = { needPin: true }`.
+- Thêm `<script src="config.js">` và `<script src="bridge.js">`.
+- Thêm: bộ nghe `postMessage` cho extension, nút "Lịch giao" trong ô tìm kiếm, cách tải ảnh / PDF cho điện thoại (`IS_MOBILE`, `IN_APP`, `shareFile`, `showImage`).
+
+Hai file đang **lệch nhau một chút**. Khi sửa tính năng dùng chung thì sửa cả hai, hoặc làm TODO #4.
+
+## Triển khai
+
+- **GitHub Pages:** push lên `main` là có hiệu lực sau khoảng 1–2 phút. Repo: `hyo4402/lamxuong-possystem`.
+- **Apps Script:** dán code vào trình chỉnh sửa (hoặc dùng `clasp push` với Script ID ở trên), rồi vào **Triển khai → Quản lý tùy chọn triển khai → ✏️ → Phiên bản mới → Triển khai**. Hiện đang là phiên bản 20.
+- Kiểm tra API trực tiếp từ trình duyệt bằng lệnh sau (cần PIN):
+  `fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({fn,args,pin})})`
+
+## Các việc còn lại (theo thứ tự)
+
+1. **Triển khai `getSchedule`**: code đã có trong `Api.gs`, cần dán `Code.gs` + `Api.gs` + `Popup.html` lên Apps Script rồi ra Phiên bản mới, sau đó `lich.html` mới có dữ liệu.
+2. **Báo tiền vào cho chủ shop qua Telegram/Zalo:** thêm một bước sau HTTP trong n8n, đọc `transferAmount` và mã đơn từ payload SePay.
+3. **Danh sách đơn "chờ cọc quá 24h"** (Trạng thái thanh toán = Chưa thanh toán và Ngày tạo cách đây hơn 24 giờ), hiện trên lịch kèm mẫu tin nhắn nhắc khách.
+4. Gộp `Popup.html` và `index.html` về một nguồn, dựng tự động bằng một script build, để khỏi lệch nhau.
+5. Bill khi xem lại hiện dấu "ĐÃ THANH TOÁN" / "ĐÃ CỌC".
+6. Chưa làm: kết nối SPX/GHN, lãi gộp theo giá vốn.
+
+## Quy ước khi sửa
+
+- Giao diện tiếng Việt, văn ngắn. Màu chủ đạo `--accent: #2f5d50`, font Be Vietnam Pro.
+- Nguồn lực mỏng, chỉ một người bảo trì, nên ưu tiên giải pháp đơn giản, không thêm dịch vụ trả phí.
+- Không đổi tên tiêu đề cột hoặc tên tab đang có, vì Sheet đang có dữ liệu thật.
+- Trước khi sửa logic tính tiền hoặc ngày tháng, chạy thử bằng một hàm `zz…` tạm trong Apps Script, xong thì xoá hàm đó.

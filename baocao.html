@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Báo cáo kinh doanh</title>
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -165,6 +165,15 @@
   }
   @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 </style>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Lãm Xưởng">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#eef0ee">
+<link rel="stylesheet" href="app.css">
 </head>
 <body>
 <div id="toast" hidden></div>
@@ -204,6 +213,7 @@
 
 <script src="config.js"></script>
 <script src="bridge.js"></script>
+<script src="app.js"></script>
 <script>
 const INIT = { needPin: true, noPin: false };
 const $ = id => document.getElementById(id);

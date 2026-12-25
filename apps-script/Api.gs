@@ -14,6 +14,7 @@ const API_FNS = {
   getBill: function (a) { return getBill(a[0], a[1]); },
   saveBillFile: function (a) { return saveBillFile(a[0], a[1], a[2], a[3]); },
   getDashboard: function (a) { return getDashboard(a[0], a[1], a[2]); },
+  getSchedule: function (a, pin) { guard_(pin); return getSchedule(); },
   getImageData: function (a, pin) { return apiImage_(a[0], pin); },
   sepayIn: function (a) { return sepayIn_(a[0], a[1]); }
 };

@@ -122,6 +122,7 @@ function onOpen() {
     .addItem('🔗 Link trang nhân viên', 'showStaffLink')
     .addItem('🏅 Tính lại chi tiêu, hạng & điểm khách hàng', 'recalcLoyalty')
     .addItem('🎁 Tính bù điểm cho đơn cũ (chạy 1 lần)', 'backfillLoyalty')
+    .addItem('🩹 Vá ngày tạo bị trống', 'vaNgayTao')
     .addItem('🖼 Đồng bộ ảnh sản phẩm', 'syncImages')
     .addItem('⚙️ Thiết lập / sửa định dạng', 'setup')
     .addToUi();
@@ -169,6 +170,9 @@ function safeJson_(o) {
 function setup() {
   const ss = SpreadsheetApp.getActive();
   rememberSheet_();
+  // Sheet phải cùng giờ VN. So bằng độ lệch giờ, vì Google đổi tên Asia/Ho_Chi_Minh thành Asia/Saigon.
+  const off = function (tz) { return Utilities.formatDate(new Date(), tz, 'Z'); };
+  if (off(ss.getSpreadsheetTimeZone()) !== off(TZ)) { ss.setSpreadsheetTimeZone(TZ); SpreadsheetApp.flush(); }
 
   Object.keys(COLS).forEach(function (k) {
     let sh = ss.getSheetByName(TAB[k]);
@@ -474,12 +478,54 @@ function toRow_(t, obj) {
 }
 
 function append_(t, rows) {
-  if (!rows.length) return;
+  if (!rows.length) return 0;
   const sh = t.sh;
   const start = sh.getLastRow() + 1;
   const need = start + rows.length - 1 - sh.getMaxRows();
   if (need > 0) sh.insertRowsAfter(sh.getMaxRows(), need + 50);
   sh.getRange(start, 1, rows.length, rows[0].length).setValues(rows);
+  return start;   // dòng đầu tiên vừa ghi
+}
+
+/** Đọc lại dòng vừa ghi: ô ngày nào bị trống thì ghi lại. dates = { 'Tên cột': Date hoặc '' } */
+function ensureDates_(t, row, dates) {
+  const got = t.sh.getRange(row, 1, 1, t.headers.length).getValues()[0];
+  let fixed = false;
+  Object.keys(dates).forEach(function (h) {
+    if (!dates[h] || t.col[h] === undefined || String(got[t.col[h]]).trim() !== '') return;
+    t.sh.getRange(row, t.col[h] + 1).setValue(dates[h]);
+    console.warn('Ô "' + h + '" dòng ' + row + ' bị trống sau khi lưu, đã ghi lại');
+    fixed = true;
+  });
+  if (fixed) SpreadsheetApp.flush();
+}
+
+/**
+ * Menu "Vá ngày tạo bị trống": lấy lại ngày từ ChiTietDon. Chỉ ghi vào ô đang trống, chạy lại nhiều lần vẫn an toàn.
+ * Mã đơn từng bị dùng lại (xoá đơn rồi tạo mới) thì lấy lần tạo SAU CÙNG.
+ */
+function vaNgayTao() {
+  const ss = ss_(), dh = table_(ss, 'DH'), c = dh.col, ct = table_(ss, 'CT'), k = ct.col;
+  const last = {};
+  ct.rows.forEach(function (r) {
+    const id = String(r[k['Mã đơn']]).trim(), d = r[k['Ngày']];
+    if (id && d instanceof Date && (!last[id] || d > last[id])) last[id] = d;
+  });
+  const ok = [], fail = [], noHen = [];
+  dh.rows.forEach(function (r, i) {
+    const id = String(r[c['Mã đơn']]).trim();
+    if (!id) return;
+    if (String(r[c['Ngày hẹn giao']]).trim() === '') noHen.push(id);
+    if (String(r[c['Ngày tạo']]).trim() !== '') return;
+    if (!last[id]) { fail.push(id); return; }
+    dh.sh.getRange(i + 2, c['Ngày tạo'] + 1).setValue(last[id]);
+    ok.push(id);
+  });
+  SpreadsheetApp.flush();
+  const msg = 'Đã điền lại Ngày tạo cho ' + ok.length + ' đơn' + (ok.length ? ': ' + ok.join(', ') : '') + '.' +
+    (fail.length ? '\nKhông tìm được ngày: ' + fail.join(', ') : '') +
+    (noHen.length ? '\nĐơn chưa có Ngày hẹn giao (cần tự điền): ' + noHen.join(', ') : '');
+  try { SpreadsheetApp.getUi().alert(msg); } catch (e) { console.log(msg); }
 }
 
 function config_(ss) {
@@ -744,19 +790,19 @@ function createOrder(p, pin) {
     }
 
     // ---- Đơn hàng
-    const orderId = nextOrderId_(dh, now);
+    const ct = table_(ss, 'CT');
+    const orderId = nextOrderId_(dh, now, ct);
     let hen = '';
     if (p.hen) {
       const m = String(p.hen).match(/^(\d{4})-(\d{2})-(\d{2})$/);
-      // Sheet phải cùng múi giờ VN, nếu không ngày trên Sheet bị lùi 1 ngày
-      if (ss.getSpreadsheetTimeZone() !== TZ) ss.setSpreadsheetTimeZone(TZ);
+      // KHÔNG đổi múi giờ Sheet ở đây: đổi ngay trước khi ghi có thể làm các ô ngày bị trống. Việc đó nằm ở setup().
       if (m) hen = Utilities.parseDate(m[1] + '-' + m[2] + '-' + m[3], TZ, 'yyyy-MM-dd');
     }
     const tt = THANH_TOAN.indexOf(p.tt) > -1 ? p.tt : THANH_TOAN[0];
     const note = String(p.note || '').trim();
     const summary = lines.map(function (l) { return l.name + ' x' + l.qty + (l.note ? ' (' + l.note + ')' : ''); }).join('; ');
 
-    append_(dh, [toRow_(dh, {
+    const dhRow = append_(dh, [toRow_(dh, {
       'Mã đơn': orderId, 'Ngày tạo': now, 'Mã KH': maKH, 'Tên KH': ten, 'SĐT': sdt, 'Địa chỉ giao': dc,
       'Sản phẩm': summary, 'Tạm tính': tamtinh, 'Giảm giá': giam + km.total + loy.tierDisc + loy.ptsDisc, 'Giảm KM': km.total, 'Khuyến mãi': kmText_(km),
       'Hạng': tier.name, 'Giảm hạng': loy.tierDisc, 'Điểm dùng': loy.used, 'Giảm điểm': loy.ptsDisc, 'Điểm cộng': earn,
@@ -766,7 +812,6 @@ function createOrder(p, pin) {
       'Ngày hẹn giao': hen, 'Ghi chú': note
     })]);
 
-    const ct = table_(ss, 'CT');
     append_(ct, lines.map(function (l) {
       return toRow_(ct, {
         'Mã đơn': orderId, 'Ngày': now, 'SKU': l.sku, 'Tên SP': l.name, 'SL': l.qty,
@@ -780,6 +825,7 @@ function createOrder(p, pin) {
     }
 
     SpreadsheetApp.flush();
+    ensureDates_(dh, dhRow, { 'Ngày tạo': now, 'Ngày hẹn giao': hen });
 
     order = {
       ma: orderId, ngay: fmtDate_(now, true), maKH: maKH, ten: ten, sdt: sdt, dc: dc, kenh: kenh,
@@ -804,12 +850,15 @@ function nextKhId_(kh) {
   return 'KH' + ('0000' + (max + 1)).slice(-4);
 }
 
-function nextOrderId_(dh, now) {
+/** Tính cả mã trong ChiTietDon: xoá đơn ở DonHang thì số cũ không bị cấp lại cho đơn khác */
+function nextOrderId_(dh, now, ct) {
   const prefix = 'DH' + Utilities.formatDate(now, TZ, 'yyMMdd') + '-';
   let max = 0;
-  dh.rows.forEach(function (r) {
-    const s = String(r[dh.col['Mã đơn']]);
-    if (s.indexOf(prefix) === 0) max = Math.max(max, Number(s.slice(prefix.length)) || 0);
+  [dh, ct].forEach(function (t) {
+    t.rows.forEach(function (r) {
+      const s = String(r[t.col['Mã đơn']]).trim();
+      if (s.indexOf(prefix) === 0) max = Math.max(max, Number(s.slice(prefix.length)) || 0);
+    });
   });
   return prefix + ('000' + (max + 1)).slice(-3);
 }
