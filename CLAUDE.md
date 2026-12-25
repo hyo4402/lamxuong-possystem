@@ -19,7 +19,7 @@ SePay (biến động số dư VietinBank) → n8n (integrations/n8n) → Api.gs
 - **Link API (/exec)** nằm trong `config.js` (`API_URL`) và trong workflow n8n. Một deployment duy nhất, ID bắt đầu `AKfycbyErEt7…`, cấu hình "Thực thi: Tôi, Ai có quyền: Bất kỳ ai". Cập nhật code thì **sửa deployment này → Phiên bản mới**, không tạo deployment mới, vì làm vậy sẽ đổi link.
 - **Script ID:** `1nc0DbHJgxAYAaX33Py-ZYPvOOZfrUwFmcICbXjYGtpHreLFlkmX63N_o`
 - **Spreadsheet ID:** không ghi ở đây vì repo công khai. Xem trên thanh địa chỉ khi mở Sheet.
-- **Múi giờ:** Sheet và script đều là `Asia/Ho_Chi_Minh` (hằng `TZ`). Ngày hẹn giao phải tạo bằng `Utilities.parseDate(..., TZ, 'yyyy-MM-dd')`, **không dùng** `new Date(y,m,d)`. Bản cũ dùng cách này và bị lệch 1 ngày. **Ghi ngày vào Sheet phải qua `cell_()`** (đổi Date thành số): khi `DonHang` đang bật bộ lọc, ô ghi bằng Date bị trống còn ô số vẫn lưu được. Đối chiếu lịch sử phiên bản ngày 23–25/12/2026: đơn lưu lúc bật lọc thì mất ngày, lúc tắt lọc thì đủ. Nghi vấn cũ về `setSpreadsheetTimeZone` là sai.
+- **Múi giờ:** Sheet và script đều là `Asia/Ho_Chi_Minh` (hằng `TZ`). Ngày hẹn giao phải tạo bằng `Utilities.parseDate(..., TZ, 'yyyy-MM-dd')`, **không dùng** `new Date(y,m,d)`. Bản cũ dùng cách này và bị lệch 1 ngày. **Ghi ngày vào Sheet phải qua `cell_()`** (đổi Date thành số): khi `DonHang` đang bật bộ lọc, ô ghi bằng Date bị trống còn ô số vẫn lưu được. Đã tái hiện trên Sheet nháp. Đối chiếu lịch sử phiên bản ngày 23–25/12/2026: đơn lưu lúc bật lọc thì mất ngày, lúc tắt lọc thì đủ. Nghi vấn cũ về `setSpreadsheetTimeZone` là sai.
 
 ## Cấu trúc thư mục
 
@@ -30,7 +30,7 @@ SePay (biến động số dư VietinBank) → n8n (integrations/n8n) → Api.gs
 | `baocao.html` | Dashboard chủ shop trên GitHub, dùng PIN `ma_pin_chu` |
 | `bridge.js`, `config.js` | Cầu nối gọi API và link API |
 | `app.js`, `app.css`, `sw.js`, `manifest.webmanifest`, `icons/` | App màn hình chính (PWA): thanh tab, mở khi mạng yếu. Chỉ hiện khi mở từ icon. Thêm file giao diện mới thì thêm vào `SHELL` và tăng `CACHE` trong `sw.js` |
-| `apps-script/*.gs, *.html` | Mã nguồn Apps Script. Bản đang chạy là phiên bản 21; `Code.gs` ở đây mới hơn (ghi ngày bằng số, đọc CauHinh 1 lần), **chưa triển khai** |
+| `apps-script/*.gs, *.html` | Mã nguồn Apps Script. Khớp bản đang chạy (phiên bản 22, 11:12 ngày 25/12/2026) |
 | `integrations/n8n/sepay-to-sheet.json` | Workflow v3: Webhook → HTTP gọi Apps Script → trả `{success:true}`. `<SEPAY_KEY>` và `<WEBHOOK_PATH>` là chỗ trống, điền trong n8n, không commit |
 | `integrations/chrome-extension/` | Extension MV3 (side panel + menu chuột phải) |
 
@@ -91,13 +91,13 @@ Hai file đang **lệch nhau một chút**. Khi sửa tính năng dùng chung th
 ## Triển khai
 
 - **GitHub Pages:** push lên `main` là có hiệu lực sau khoảng 1–2 phút. Repo: `hyo4402/lamxuong-possystem`.
-- **Apps Script:** dán code vào trình chỉnh sửa (hoặc dùng `clasp push` với Script ID ở trên), rồi vào **Triển khai → Quản lý tùy chọn triển khai → ✏️ → Phiên bản mới → Triển khai**. Hiện đang là phiên bản 21.
+- **Apps Script:** dán code vào trình chỉnh sửa (hoặc dùng `clasp push` với Script ID ở trên), rồi vào **Triển khai → Quản lý tùy chọn triển khai → ✏️ → Phiên bản mới → Triển khai**. Hiện đang là phiên bản 22.
 - Kiểm tra API trực tiếp từ trình duyệt bằng lệnh sau (cần PIN):
   `fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({fn,args,pin})})`
 
 ## Các việc còn lại (theo thứ tự)
 
-1. **Dọn sau lần triển khai 25/12/2026:** khoá quyền chia sẻ Sheet và đổi PIN; chạy menu "🩹 Vá ngày tạo bị trống" rồi "🏅 Tính lại chi tiêu, hạng & điểm"; thử app trên iPhone thật.
+1. **Dọn sau lần triển khai 25/12/2026:** khoá quyền chia sẻ Sheet và đổi PIN; (đã vá Ngày tạo 7 đơn); thử app trên iPhone thật.
 2. **Báo tiền vào cho chủ shop qua Telegram/Zalo:** thêm một bước sau HTTP trong n8n, đọc `transferAmount` và mã đơn từ payload SePay.
 3. **Danh sách đơn "chờ cọc quá 24h"** (Trạng thái thanh toán = Chưa thanh toán và Ngày tạo cách đây hơn 24 giờ), hiện trên lịch kèm mẫu tin nhắn nhắc khách.
 4. Gộp `Popup.html` và `index.html` về một nguồn, dựng tự động bằng một script build, để khỏi lệch nhau.
