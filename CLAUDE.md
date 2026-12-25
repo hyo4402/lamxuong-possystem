@@ -26,12 +26,12 @@ SePay (biến động số dư VietinBank) → n8n (integrations/n8n) → Api.gs
 | Đường dẫn | Vai trò |
 |---|---|
 | `index.html` | Trang tạo đơn trên GitHub. Sinh ra từ `apps-script/Popup.html` (xem "Đồng bộ Popup → index") |
-| `lich.html` | Lịch giao hàng trên GitHub, xem được trên điện thoại. Cần triển khai API, xem TODO #1 |
+| `lich.html` | Lịch giao hàng trên GitHub, xem được trên điện thoại |
 | `baocao.html` | Dashboard chủ shop trên GitHub, dùng PIN `ma_pin_chu` |
 | `bridge.js`, `config.js` | Cầu nối gọi API và link API |
 | `app.js`, `app.css`, `sw.js`, `manifest.webmanifest`, `icons/` | App màn hình chính (PWA): thanh tab, mở khi mạng yếu. Chỉ hiện khi mở từ icon. Thêm file giao diện mới thì thêm vào `SHELL` và tăng `CACHE` trong `sw.js` |
-| `apps-script/*.gs, *.html` | Mã nguồn Apps Script. `Code.gs`, `Api.gs`, `Popup.html` đã sửa ngày 25/12/2026 và **chưa dán lên bản đang chạy**; các file khác khớp bản chạy ngày 10/12/2026 |
-| `integrations/n8n/sepay-to-sheet.json` | Workflow v3: Webhook → HTTP gọi Apps Script → trả `{success:true}`. `<SEPAY_KEY>` đã được thay bằng chỗ trống |
+| `apps-script/*.gs, *.html` | Mã nguồn Apps Script. `Code.gs`, `Api.gs`, `Popup.html` khớp bản đang chạy (phiên bản 21, ngày 25/12/2026) |
+| `integrations/n8n/sepay-to-sheet.json` | Workflow v3: Webhook → HTTP gọi Apps Script → trả `{success:true}`. `<SEPAY_KEY>` và `<WEBHOOK_PATH>` là chỗ trống, điền trong n8n, không commit |
 | `integrations/chrome-extension/` | Extension MV3 (side panel + menu chuột phải) |
 
 ### Các file trong apps-script
@@ -91,13 +91,13 @@ Hai file đang **lệch nhau một chút**. Khi sửa tính năng dùng chung th
 ## Triển khai
 
 - **GitHub Pages:** push lên `main` là có hiệu lực sau khoảng 1–2 phút. Repo: `hyo4402/lamxuong-possystem`.
-- **Apps Script:** dán code vào trình chỉnh sửa (hoặc dùng `clasp push` với Script ID ở trên), rồi vào **Triển khai → Quản lý tùy chọn triển khai → ✏️ → Phiên bản mới → Triển khai**. Hiện đang là phiên bản 20.
+- **Apps Script:** dán code vào trình chỉnh sửa (hoặc dùng `clasp push` với Script ID ở trên), rồi vào **Triển khai → Quản lý tùy chọn triển khai → ✏️ → Phiên bản mới → Triển khai**. Hiện đang là phiên bản 21.
 - Kiểm tra API trực tiếp từ trình duyệt bằng lệnh sau (cần PIN):
   `fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({fn,args,pin})})`
 
 ## Các việc còn lại (theo thứ tự)
 
-1. **Triển khai `getSchedule`**: code đã có trong `Api.gs`, cần dán `Code.gs` + `Api.gs` + `Popup.html` lên Apps Script rồi ra Phiên bản mới, sau đó `lich.html` mới có dữ liệu.
+1. **Dọn sau lần triển khai 25/12/2026:** khoá quyền chia sẻ Sheet và đổi PIN; chạy menu "🩹 Vá ngày tạo bị trống" rồi "🏅 Tính lại chi tiêu, hạng & điểm"; thử app trên iPhone thật.
 2. **Báo tiền vào cho chủ shop qua Telegram/Zalo:** thêm một bước sau HTTP trong n8n, đọc `transferAmount` và mã đơn từ payload SePay.
 3. **Danh sách đơn "chờ cọc quá 24h"** (Trạng thái thanh toán = Chưa thanh toán và Ngày tạo cách đây hơn 24 giờ), hiện trên lịch kèm mẫu tin nhắn nhắc khách.
 4. Gộp `Popup.html` và `index.html` về một nguồn, dựng tự động bằng một script build, để khỏi lệch nhau.
