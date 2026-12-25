@@ -1,6 +1,6 @@
 /* Lưu sẵn giao diện để app mở nhanh. Trang của mình: ưu tiên bản mới trên mạng, mạng chậm/mất thì dùng bản đã lưu.
    Dữ liệu đơn hàng (Apps Script) KHÔNG đi qua đây, luôn lấy trực tiếp. */
-const CACHE = 'lx-v1';
+const CACHE = 'lx-v2';
 const SHELL = ['./', 'lich.html', 'baocao.html', 'config.js', 'bridge.js', 'app.js', 'app.css', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png'];
 const LIBS = /^https:\/\/(unpkg\.com|cdn\.jsdelivr\.net|cdnjs\.cloudflare\.com|fonts\.googleapis\.com|fonts\.gstatic\.com)\//;
 

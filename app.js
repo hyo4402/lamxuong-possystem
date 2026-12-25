@@ -3,7 +3,7 @@
   const standalone = window.navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches;
   window.LX_APP = standalone;
   if (standalone) {
-    document.documentElement.classList.add('app');
+    document.documentElement.classList.add('lx');
     const page = location.pathname.split('/').pop() || 'index.html';
     const TABS = [
       ['./', 'index.html', 'Tạo đơn', '<path d="M6 2.5h12v19l-3-2-3 2-3-2-3 2z"/><path d="M9.5 8h5M9.5 12h5"/>'],

@@ -1,8 +1,8 @@
-/* Chỉ áp dụng khi mở từ icon trên màn hình chính (class "app" do app.js gắn). Trên web và extension giữ nguyên. */
+/* Chỉ áp dụng khi mở từ icon trên màn hình chính (class "lx" do app.js gắn). Trên web và extension giữ nguyên. */
 .lx-tabs { display: none; }
-html.app { --tab: calc(54px + env(safe-area-inset-bottom)); scroll-padding-bottom: calc(var(--tab) + 12px); -webkit-text-size-adjust: 100%; }
-html.app body { height: auto; min-height: 100%; padding-top: env(safe-area-inset-top); padding-bottom: var(--tab); -webkit-tap-highlight-color: transparent; }
-html.app .lx-tabs {
+html.lx { --tab: calc(54px + env(safe-area-inset-bottom)); scroll-padding-bottom: calc(var(--tab) + 12px); -webkit-text-size-adjust: 100%; }
+html.lx body { height: auto; min-height: 100%; padding-top: env(safe-area-inset-top); padding-bottom: var(--tab); -webkit-tap-highlight-color: transparent; }
+html.lx .lx-tabs {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 18; height: var(--tab); padding-bottom: env(safe-area-inset-bottom);
   display: grid; grid-template-columns: repeat(3, 1fr); background: #fbfcfb; border-top: 1px solid #dfe3df;
 }
@@ -10,20 +10,22 @@ html.app .lx-tabs {
 .lx-tabs a.on { color: #2f5d4e; font-weight: 700; }
 .lx-tabs svg { width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 /* Màn nhập PIN chừa thanh tab để còn chuyển trang */
-html.app .pin-gate, html.app .gate, html.app .pin { bottom: var(--tab); }
+html.lx .pin-gate, html.lx .gate, html.lx .pin { bottom: var(--tab); }
 /* Trang tạo đơn */
-html.app .lich-link, html.app .back { display: none; }
-html.app .search #q { padding-right: 12px; }
-html.app #btnPrint { display: none; }
-html.app #toast { bottom: calc(var(--tab) + 14px); }
-html.app body.pk-open #toast { bottom: auto; top: calc(env(safe-area-inset-top) + 14px); }
-html.app .pk-body { padding-bottom: calc(18px + env(safe-area-inset-bottom)); }
-html.app .billview { height: calc(100dvh - var(--tab) - env(safe-area-inset-top)); }
+html.lx .lich-link, html.lx .back { display: none; }
+html.lx .search #q { padding-right: 12px; }
+html.lx #btnPrint { display: none; }
+/* Thông báo nằm trên cùng để không đè nút Lưu */
+html.lx #toast, html.lx body.pk-open #toast { bottom: auto; top: calc(env(safe-area-inset-top) + 10px); width: max-content; }
+/* Che phần nội dung cuộn dưới đồng hồ */
+html.lx body::before { content: ""; position: fixed; top: 0; left: 0; right: 0; height: env(safe-area-inset-top); background: var(--bg); z-index: 19; }
+html.lx .pk-body { padding-bottom: calc(18px + env(safe-area-inset-bottom)); }
+html.lx .billview { height: calc(100dvh - var(--tab) - env(safe-area-inset-top)); }
 @media (max-width: 860px) {
-  html.app .search-wrap, html.app .billbar { top: env(safe-area-inset-top); }
-  html.app body.has-mbar { padding-bottom: calc(var(--tab) + 76px); }
-  html.app .mbar { bottom: calc(var(--tab) + 10px); }
+  html.lx .search-wrap, html.lx .billbar { top: env(safe-area-inset-top); }
+  html.lx body.has-mbar { padding-bottom: calc(var(--tab) + 76px); }
+  html.lx .mbar { bottom: calc(var(--tab) + 10px); }
 }
 @media print { .lx-tabs { display: none !important; } }
-@media (min-width: 701px) { html.app .app { height: calc(100dvh - var(--tab) - env(safe-area-inset-top)); } }
-@media (min-width: 861px) { html.app .pos, html.app .order { height: calc(100dvh - var(--tab) - env(safe-area-inset-top)); } }
+@media (min-width: 701px) { html.lx .app { height: calc(100dvh - var(--tab) - env(safe-area-inset-top)); } }
+@media (min-width: 861px) { html.lx .pos, html.lx .order { height: calc(100dvh - var(--tab) - env(safe-area-inset-top)); } }

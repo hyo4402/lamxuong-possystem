@@ -94,26 +94,81 @@
   .pin button { height: 44px; background: var(--accent); color: #fff; border: 0; }
   .pin .err { color: var(--late); font-size: 12px; min-height: 16px; text-align: center; }
   .wd { display: none; }
+  .late-bar { display: none; }
+  .call { color: var(--accent); font-weight: 600; text-decoration: none; }
+
+  /* ---------- Điện thoại: lịch tháng / tuần, bấm ngày thì đơn hiện bên dưới ---------- */
   @media (max-width: 700px) {
-    body { overflow: auto; height: auto; }
+    body { overflow: auto; height: auto; font-size: 14px; }
     .app { display: block; height: auto; }
-    .main { height: auto; padding: 10px; }
+    .main { height: auto; padding: 10px 12px 0; gap: 12px; }
     .body { overflow: visible; }
-    .top h1 { font-size: 17px; min-width: 0; width: 100%; }
-    .stats { width: 100%; } .stat { flex: 1; } .spacer { display: none; }
-    .day { min-height: 58px; padding: 4px; }
-    .grid:not(.week) .chips { display: none; }
-    .grid:not(.week) .cnt { font-size: 10px; color: var(--accent); font-weight: 700; }
-    .grid:not(.week) .day.haslate .cnt { color: var(--late); }
-    .grid.week { grid-template-columns: 1fr; grid-template-rows: none !important; grid-auto-rows: auto; min-height: 0; }
-    .week .dhead > span { display: inline-flex; align-items: center; }
-    .grid.week .dow { display: none; }
-    .week .day { min-height: 0; }
-    .wd { display: inline; font-weight: 600; margin-left: 6px; }
-    .dayview { grid-template-columns: 1fr; }
-    .legend { display: none; }
-    .side { border-left: 0; border-top: 1px solid var(--line); }
-    .list { overflow: visible; }
+    .legend, .stats, .spacer { display: none; }
+    .app.islate .body, .app.isweek:not(.islate) .side { display: none; }
+    .top { gap: 10px 8px; }
+    .top .back { width: 100%; }
+    .top h1 { font-size: 22px; min-width: 0; line-height: 1.2; flex: 1; width: auto; white-space: nowrap; }
+    .top button { height: 38px; }
+    .nav .ico, #reload { width: 38px; font-size: 19px; }
+    .nav { gap: 6px; }
+    #vmode, #filter { height: 38px; }
+    #vmode button, #filter button { height: 36px; padding: 0 14px; font-weight: 500; }
+    #vmode { width: 100%; display: grid; grid-template-columns: repeat(3, 1fr); }
+    #filter button { white-space: nowrap; }
+    #reload { margin-left: auto; }
+    .late-bar:not([hidden]) { display: block; padding: 0 12px; border: 0; white-space: nowrap; background: var(--late-bg); color: var(--late); font-weight: 600; }
+    .late-bar.on { background: var(--late); color: #fff; }
+
+    .cal { background: var(--surface); border-radius: 16px; padding: 10px 6px 8px; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+    .cal-row { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+    .cal-dow { text-align: center; font-size: 12px; font-weight: 600; color: var(--muted); padding: 2px 0 6px; }
+    .cd { height: 56px; padding: 3px 0 0; border: 0; border-radius: 12px; background: none; display: grid; justify-items: center; align-content: start; gap: 3px; }
+    .cd .d { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-size: 15.5px; font-weight: 500; }
+    .cd .n { min-width: 22px; height: 17px; padding: 0 6px; border-radius: 9px; font-size: 11.5px; font-weight: 700; line-height: 17px; background: var(--accent-soft); color: var(--accent); }
+    .cd .n.late { background: var(--late-bg); color: var(--late); }
+    .cd .n.ok { background: var(--st-done-bg); color: #626a64; }
+    .cd.other .d { color: #a9afaa; }
+    .cd.other .n { opacity: .6; }
+    .cd.today .d { color: var(--accent); font-weight: 700; box-shadow: inset 0 0 0 1.5px var(--accent); }
+    .cd.sel .d { background: var(--accent); color: #fff; font-weight: 700; }
+
+    /* Tuần: mỗi ngày một hàng, đơn là các khối màu theo trạng thái */
+    .wk { background: var(--surface); border-radius: 16px; overflow: hidden; touch-action: pan-y; }
+    .wk-row { display: grid; grid-template-columns: 54px minmax(0, 1fr); min-height: 58px; border-top: 1px solid var(--line); }
+    .wk-row:first-child { border-top: 0; }
+    .wk-d { height: auto; border: 0; border-radius: 0; background: none; padding: 9px 0; display: grid; justify-items: center; align-content: start; gap: 1px; color: var(--muted); font-size: 12px; font-weight: 600; }
+    .wk-d b { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-size: 16px; color: var(--text); }
+    .wk-row.today .wk-d { color: var(--accent); }
+    .wk-row.today .wk-d b { background: var(--accent); color: #fff; }
+    .wk-ev { display: grid; gap: 5px; align-content: center; padding: 8px 10px 8px 2px; }
+    .ev { height: auto; width: 100%; text-align: left; border: 0; border-radius: 9px; padding: 7px 10px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 8px; color: var(--text); text-decoration: none; }
+    .ev b { font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .ev span { font-size: 12.5px; color: #4d544f; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .ev span:not(.m) { grid-column: 1; }
+    .ev .m { grid-row: 1 / 3; grid-column: 2; align-self: center; font-weight: 600; color: var(--text); }
+    .wk-no { color: #747b76; font-size: 13px; }
+    .side { border: 0; background: none; }
+    .side-h { border: 0; padding: 20px 14px 10px; }
+    .side-h h2 { font-size: 18px; }
+    .side-h p { font-size: 13.5px; }
+    .list { overflow: visible; padding: 0 12px 20px; gap: 10px; }
+    .list .card { background: var(--surface); border: 0; border-radius: 14px; padding: 14px; gap: 6px; }
+    .list .card .name { font-size: 16px; }
+    .list .card .ma, .list .card .meta { font-size: 13px; }
+    .list .card .sp { font-size: 14.5px; color: var(--text); }
+    .list .badge { font-size: 12px; padding: 3px 9px; }
+    .list .empty { background: var(--surface); border-radius: 14px; padding: 28px 16px; }
+    .call { padding: 4px 0; }
+  }
+  /* Máy hẹp (iPhone SE đời đầu, chế độ phóng to màn hình) */
+  @media (max-width: 380px) {
+    .top { gap: 8px 6px; }
+    .top h1 { font-size: 17px; }
+    .nav { gap: 4px; }
+    .nav button { padding: 0 8px; }
+    .nav .ico, #reload { width: 34px; padding: 0; }
+    #filter button { padding: 0 9px; }
+    .late-bar:not([hidden]) { padding: 0 8px; }
   }
 </style>
 <link rel="manifest" href="manifest.webmanifest">
@@ -133,14 +188,14 @@
       <a class="back" href="./">← Tạo đơn</a>
       <h1 id="title">Tháng</h1>
       <div class="nav">
-        <button class="ico" id="prev" title="Tháng trước">‹</button>
+        <button class="ico" id="prev" title="Trước" aria-label="Trước">‹</button>
         <button id="today">Hôm nay</button>
-        <button class="ico" id="next" title="Tháng sau">›</button>
+        <button class="ico" id="next" title="Sau" aria-label="Sau">›</button>
       </div>
       <div class="seg" id="vmode">
-        <button data-v="day">Ngày</button>
-        <button data-v="week">Tuần</button>
         <button data-v="month" class="on">Tháng</button>
+        <button data-v="week">Tuần</button>
+        <button data-v="day">Ngày</button>
       </div>
       <div class="seg" id="filter">
         <button data-f="open" class="on">Chưa giao</button>
@@ -152,7 +207,8 @@
         <div class="stat"><b id="stToday">0</b><small>Giao hôm nay</small></div>
         <div class="stat"><b id="stWeek">0</b><small>7 ngày tới</small></div>
       </div>
-      <button class="ico" id="reload" title="Tải lại dữ liệu">⟳</button>
+      <button class="late-bar" id="lateBar" type="button" hidden></button>
+      <button class="ico" id="reload" title="Tải lại dữ liệu" aria-label="Tải lại dữ liệu">⟳</button>
     </div>
     <div class="body" id="body"><div class="grid" id="grid"></div></div>
     <div class="legend">
@@ -201,7 +257,59 @@ const colorOf = c => ({ 's-wait': 'var(--st-wait)', 's-make': 'var(--st-make)', 
 const visible = o => FILTER === 'all' || !done(o);
 function byDay() { const m = {}; ORDERS.filter(visible).forEach(o => (m[o.hen] = m[o.hen] || []).push(o)); return m; }
 
+/* ---------- Lịch trên điện thoại ---------- */
+const PHONE = window.matchMedia('(max-width: 700px)');
+const LATE = 'late';   // SEL đặc biệt: đang xem danh sách quá hẹn
+const DAYNAME = ['Chủ nhật', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7'];
+function renderPhone() {
+  if (!SEL) SEL = TODAY;
+  const app = document.querySelector('.app');
+  app.classList.toggle('islate', SEL === LATE); app.classList.toggle('isweek', MODE === 'week');
+  const y = VIEW.getFullYear(), mo = VIEW.getMonth(), map = byDay(), g = $('grid');
+  g.className = '';
+  if (MODE === 'week') g.innerHTML = weekRows(map);
+  else {
+    // Tháng: cả tháng. Ngày: dải 7 ngày của tuần để bấm nhanh sang ngày khác
+    const first = new Date(y, mo, 1), day = MODE === 'day', s = weekStart(day ? VIEW : first);
+    const n = day ? 7 : Math.ceil(((first.getDay() + 6) % 7 + new Date(y, mo + 1, 0).getDate()) / 7) * 7;
+    $('title').textContent = day ? DAYNAME[VIEW.getDay()] + ', ' + fmtDM(VIEW) : MONTHS[mo] + ', ' + y;
+    let h = '<div class="cal"><div class="cal-row">' + DOW.map(d => '<div class="cal-dow">' + d + '</div>').join('') + '</div><div class="cal-row">';
+    for (let i = 0; i < n; i++) {
+      const d = new Date(s); d.setDate(s.getDate() + i);
+      const k = key(d), list = map[k] || [], open = list.filter(o => !done(o)).length;
+      const cl = 'cd' + (!day && d.getMonth() !== mo ? ' other' : '') + (k === TODAY ? ' today' : '') + (k === SEL ? ' sel' : '');
+      h += '<button type="button" class="' + cl + '" data-k="' + k + '" aria-pressed="' + (k === SEL) + '" aria-label="' + DAYNAME[d.getDay()] + ' ' + fmtDM(d) + ', ' + (list.length ? open + ' đơn chưa giao' : 'không có đơn') + '"><span class="d">' + d.getDate() + '</span>' +
+        (list.length ? '<span class="n' + (list.some(late) ? ' late' : open ? '' : ' ok') + '">' + (open || '✓') + '</span>' : '') + '</button>';
+    }
+    g.innerHTML = h + '</div></div>';
+  }
+  stats(); side();
+}
+function weekRows(map) {
+  const s = weekStart(VIEW), e = new Date(s); e.setDate(s.getDate() + 6);
+  $('title').textContent = fmtDM(s) + ' – ' + fmtDM(e);
+  let h = '<div class="wk">';
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(s); d.setDate(s.getDate() + i);
+    const k = key(d), list = (map[k] || []).sort(sortO);
+    h += '<div class="wk-row' + (k === TODAY ? ' today' : '') + '"><button type="button" class="wk-d" data-k="' + k + '" aria-label="Xem ' + DAYNAME[d.getDay()] + ' ' + fmtDM(d) + '">' + DOW[i] + '<b>' + d.getDate() + '</b></button><div class="wk-ev">' +
+      (list.length ? list.map(o => '<button type="button" class="ev ' + cls(o) + '" data-k="' + k + '"><b>' + esc(o.ten || o.ma) + '</b><span>' + esc(o.sp.split('\n')[0] || o.ma) + '</span>' + (o.conlai > 0 && !done(o) ? '<span class="m">' + money(o.conlai) + '</span>' : '') + '</button>').join('') : '<span class="wk-no">Không có đơn</span>') + '</div></div>';
+  }
+  return h + '</div>';
+}
+function setMode(m) { MODE = m; [...$('vmode').children].forEach(x => x.classList.toggle('on', x.dataset.v === m)); }
+/* Đổi tháng / tuần: chọn hôm nay nếu có trong khoảng đang xem, không thì ngày đầu tiên có đơn */
+function pickDay() {
+  if (MODE === 'day') { SEL = key(VIEW); return; }
+  const y = VIEW.getFullYear(), m = VIEW.getMonth(), a = MODE === 'week' ? weekStart(VIEW) : new Date(y, m, 1);
+  const b = MODE === 'week' ? new Date(a.getFullYear(), a.getMonth(), a.getDate() + 6) : new Date(y, m + 1, 0);
+  const lo = key(a), hi = key(b), days = Object.keys(byDay()).filter(k => k >= lo && k <= hi).sort();
+  SEL = TODAY >= lo && TODAY <= hi ? TODAY : days[0] || lo;
+}
+
 function render() {
+  if (PHONE.matches) return renderPhone();
+  if (SEL === LATE) SEL = null;
   const g = $('grid'); g.className = 'grid'; g.style.gridTemplateRows = '';
   if (MODE === 'week') return renderWeek();
   if (MODE === 'day') return renderDay();
@@ -259,7 +367,10 @@ function sortO(a, b) { return (ST_ORDER[a.st] ?? 5) - (ST_ORDER[b.st] ?? 5) || a
 function stats() {
   const t = new Date(), wk = new Date(t); wk.setDate(t.getDate() + 7);
   const wkK = key(wk), open = ORDERS.filter(o => !done(o));
-  $('stLate').textContent = open.filter(late).length;
+  const nLate = open.filter(late).length;
+  $('stLate').textContent = nLate;
+  $('lateBar').hidden = !nLate; $('lateBar').classList.toggle('on', SEL === LATE);
+  $('lateBar').textContent = nLate + ' quá hẹn';
   $('stToday').textContent = open.filter(o => o.hen === TODAY).length;
   $('stWeek').textContent = open.filter(o => o.hen >= TODAY && o.hen < wkK).length;
 }
@@ -270,22 +381,29 @@ function card(o) {
     '<div class="r1"><span class="name">' + esc(o.ten || '(không tên)') + '</span><span class="badge ' + c + '" style="border:0">' + esc(late(o) ? 'Quá hẹn · ' + o.st : o.st) + '</span></div>' +
     '<div class="ma">' + esc(o.ma) + (o.kenh ? ' · ' + esc(o.kenh) : '') + (late(o) ? ' · hẹn ' + o.hen.split('-').reverse().slice(0, 2).join('/') : '') + '</div>' +
     (o.sp ? '<div class="sp">' + esc(o.sp) + '</div>' : '') +
-    '<div class="meta">' + (o.sdt ? '<span>📞 ' + esc(o.sdt) + '</span>' : '') + (o.dc ? '<span>📍 ' + esc(o.dc) + '</span>' : '') + '</div>' +
+    '<div class="meta">' + (o.sdt ? '<a class="call" href="tel:' + esc(o.sdt) + '">Gọi ' + esc(o.sdt) + '</a>' : '') + (o.dc ? '<span>' + esc(o.dc) + '</span>' : '') + '</div>' +
     '<div class="meta"><span>Tổng <span class="money">' + money(o.tong) + '</span></span>' +
     (o.conlai > 0 ? '<span>Còn thu <span class="money" style="color:var(--late)">' + money(o.conlai) + '</span></span>' : '<span>Đã thu đủ</span>') +
     (o.tt ? '<span>' + esc(o.tt) + '</span>' : '') + '</div>' +
-    (o.note ? '<div class="meta">📝 ' + esc(o.note) + '</div>' : '') + '</div>';
+    (o.note ? '<div class="meta">Ghi chú: ' + esc(o.note) + '</div>' : '') + '</div>';
 }
 
 function side() {
+  if (SEL === LATE) {
+    const l = ORDERS.filter(late).sort((a, b) => a.hen.localeCompare(b.hen));
+    $('sTitle').textContent = 'Quá hẹn chưa giao';
+    $('sSub').textContent = l.length + ' đơn · còn thu ' + money(l.reduce((s, o) => s + (o.conlai || 0), 0));
+    $('list').innerHTML = l.map(card).join('') || '<div class="empty">Không còn đơn quá hẹn.</div>';
+    return;
+  }
   const k = SEL || TODAY, d = new Date(k + 'T00:00:00');
   const list = ORDERS.filter(o => o.hen === k && visible(o)).sort(sortO);
-  $('sTitle').textContent = (k === TODAY ? 'Hôm nay, ' : DOW[(d.getDay() + 6) % 7] + ', ') + d.getDate() + '/' + (d.getMonth() + 1);
+  $('sTitle').textContent = (k === TODAY ? 'Hôm nay, ' : DAYNAME[d.getDay()] + ', ') + d.getDate() + '/' + (d.getMonth() + 1);
   const open = list.filter(o => !done(o));
   $('sSub').textContent = list.length ? open.length + ' đơn cần giao · còn thu ' + money(open.reduce((s, o) => s + (o.conlai || 0), 0)) : 'Không có đơn hẹn giao';
   let h = list.map(card).join('');
   const lateList = ORDERS.filter(late).sort((a, b) => a.hen.localeCompare(b.hen));
-  if (k === TODAY && lateList.length) h += '<div class="sec">Quá hẹn chưa giao (' + lateList.length + ')</div>' + lateList.map(card).join('');
+  if (k === TODAY && lateList.length && !PHONE.matches) h += '<div class="sec">Quá hẹn chưa giao (' + lateList.length + ')</div>' + lateList.map(card).join('');
   $('list').innerHTML = h || '<div class="empty">Ngày này không có đơn.</div>';
 }
 
@@ -299,17 +417,30 @@ function load() {
     .withFailureHandler(e => { if (/PIN/i.test(e.message)) { PIN = ''; try { localStorage.removeItem('pos_pin'); } catch (x) {} return askPin(e.message); } $('load').textContent = 'Lỗi: ' + e.message; }).getSchedule();
 }
 $('pinForm').addEventListener('submit', e => { e.preventDefault(); PIN = $('pinIn').value.trim(); load(); });
-// điện thoại: mặc định xem theo tuần (dạng danh sách)
-if (window.matchMedia('(max-width: 700px)').matches) { MODE = 'week'; [...$('vmode').children].forEach(x => x.classList.toggle('on', x.dataset.v === 'week')); }
-$('grid').addEventListener('click', e => { const c = e.target.closest('.day'); if (!c) return; SEL = c.dataset.k; render(); });
+$('lateBar').onclick = () => { SEL = SEL === LATE ? TODAY : LATE; render(); };
+// vuốt ngang trên lịch để đổi tháng / tuần
+let TX = 0, TY = 0;
+$('grid').addEventListener('touchstart', e => { TX = e.touches[0].clientX; TY = e.touches[0].clientY; }, { passive: true });
+$('grid').addEventListener('touchend', e => {
+  if (!PHONE.matches) return;
+  const dx = e.changedTouches[0].clientX - TX, dy = e.changedTouches[0].clientY - TY;
+  if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) step(dx < 0 ? 1 : -1);
+}, { passive: true });
+$('grid').addEventListener('click', e => { 
+  const c = e.target.closest('.day, .cd, .wk-d, .ev'); if (!c) return;
+  SEL = c.dataset.k;
+  if (PHONE.matches && MODE !== 'month') { VIEW = new Date(SEL + 'T00:00:00'); setMode('day'); }   // Tuần: bấm vào ngày / đơn thì mở ngày đó
+  render();
+});
 function step(n) {
   const y = VIEW.getFullYear(), m = VIEW.getMonth(), d = VIEW.getDate();
   VIEW = MODE === 'month' ? new Date(y, m + n, 1) : new Date(y, m, d + n * (MODE === 'week' ? 7 : 1));
+  if (PHONE.matches) pickDay();
   render();
 }
 $('prev').onclick = () => step(-1);
 $('next').onclick = () => step(1);
-$('vmode').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; MODE = b.dataset.v; [...$('vmode').children].forEach(x => x.classList.toggle('on', x === b)); if (SEL && MODE !== 'month') VIEW = new Date(SEL + 'T00:00:00'); render(); });
+$('vmode').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (SEL === LATE) SEL = null; MODE = b.dataset.v; [...$('vmode').children].forEach(x => x.classList.toggle('on', x === b)); if (SEL && SEL !== LATE && (MODE !== 'month' || PHONE.matches)) VIEW = new Date(SEL + 'T00:00:00'); render(); });
 $('grid').addEventListener('dblclick', e => { const c = e.target.closest('.day'); if (!c) return; VIEW = new Date(c.dataset.k + 'T00:00:00'); MODE = 'day'; [...$('vmode').children].forEach(x => x.classList.toggle('on', x.dataset.v === 'day')); render(); });
 $('today').onclick = () => { VIEW = new Date(); SEL = null; render(); };
 $('reload').onclick = load;
