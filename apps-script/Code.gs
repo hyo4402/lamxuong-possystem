@@ -436,11 +436,11 @@ function recalcLoyalty() {
     return [cur || (a && a.kenh) || ''];
   }));
   ['Số đơn', 'Tổng chi tiêu', 'Đơn gần nhất'].forEach(function (h) {
-    kh.sh.getRange(2, c[h] + 1, kh.rows.length, 1).setValues(kh.rows.map(function (r) {
+    kh.sh.getRange(2, c[h] + 1, kh.rows.length, 1).setValues(cells_(kh.rows.map(function (r) {
       const a = agg[normPhone_(r[c['SĐT']])];
       if (!a) return [h === 'Đơn gần nhất' ? r[c[h]] : 0];
       return [h === 'Số đơn' ? a.n : h === 'Tổng chi tiêu' ? a.s : (a.last || r[c[h]])];
-    }));
+    })));
   });
   const vals = kh.rows.map(function (r) {
     const o = map[normPhone_(r[c['SĐT']])] || { s: 0, p: 0 };
@@ -477,24 +477,36 @@ function toRow_(t, obj) {
   return r;
 }
 
+/**
+ * Đổi Date thành số ngày của Google Sheet (giờ VN, +7 cố định) trước khi ghi.
+ * Vì sao: khi tab đang bật bộ lọc, dòng mới bị ẩn và ô ghi bằng Date bị TRỐNG, trong khi ô ghi bằng số vẫn lưu được
+ * (đơn 21-25/12/2026). Ô có sẵn định dạng ngày nên vẫn hiện là ngày. Mọi chỗ ghi ngày vào Sheet phải đi qua hàm này.
+ */
+function cell_(v) { return v instanceof Date ? (v.getTime() + 7 * 3600000) / 86400000 + 25569 : v; }
+function cells_(rows) { return rows.map(function (r) { return r.map(cell_); }); }
+
 function append_(t, rows) {
   if (!rows.length) return 0;
   const sh = t.sh;
   const start = sh.getLastRow() + 1;
   const need = start + rows.length - 1 - sh.getMaxRows();
   if (need > 0) sh.insertRowsAfter(sh.getMaxRows(), need + 50);
-  sh.getRange(start, 1, rows.length, rows[0].length).setValues(rows);
+  sh.getRange(start, 1, rows.length, rows[0].length).setValues(cells_(rows));
   return start;   // dòng đầu tiên vừa ghi
 }
 
-/** Đọc lại dòng vừa ghi: ô ngày nào bị trống thì ghi lại. dates = { 'Tên cột': Date hoặc '' } */
+/** Đọc lại dòng vừa ghi: ô ngày nào bị trống thì ghi lại, ô hiện thành số thì đặt lại định dạng ngày. dates = { 'Tên cột': Date hoặc '' } */
 function ensureDates_(t, row, dates) {
   const got = t.sh.getRange(row, 1, 1, t.headers.length).getValues()[0];
   let fixed = false;
   Object.keys(dates).forEach(function (h) {
-    if (!dates[h] || t.col[h] === undefined || String(got[t.col[h]]).trim() !== '') return;
-    t.sh.getRange(row, t.col[h] + 1).setValue(dates[h]);
-    console.warn('Ô "' + h + '" dòng ' + row + ' bị trống sau khi lưu, đã ghi lại');
+    if (!dates[h] || t.col[h] === undefined) return;
+    const v = got[t.col[h]], empty = String(v).trim() === '';
+    if (!empty && typeof v !== 'number') return;
+    const c = t.sh.getRange(row, t.col[h] + 1);
+    if (empty) c.setValue(cell_(dates[h]));
+    c.setNumberFormat(h === 'Ngày tạo' ? 'dd/mm/yyyy hh:mm' : 'dd/mm/yyyy');
+    console.warn('Ô "' + h + '" dòng ' + row + (empty ? ' bị trống sau khi lưu, đã ghi lại' : ' chưa có định dạng ngày, đã đặt lại'));
     fixed = true;
   });
   if (fixed) SpreadsheetApp.flush();
@@ -518,7 +530,7 @@ function vaNgayTao() {
     if (String(r[c['Ngày hẹn giao']]).trim() === '') noHen.push(id);
     if (String(r[c['Ngày tạo']]).trim() !== '') return;
     if (!last[id]) { fail.push(id); return; }
-    dh.sh.getRange(i + 2, c['Ngày tạo'] + 1).setValue(last[id]);
+    dh.sh.getRange(i + 2, c['Ngày tạo'] + 1).setValue(cell_(last[id]));
     ok.push(id);
   });
   SpreadsheetApp.flush();
@@ -528,7 +540,9 @@ function vaNgayTao() {
   try { SpreadsheetApp.getUi().alert(msg); } catch (e) { console.log(msg); }
 }
 
+let CFG_MEMO_ = null;   // mỗi lệnh gọi chỉ đọc CauHinh 1 lần (trước đây đọc 3-4 lần)
 function config_(ss) {
+  if (CFG_MEMO_) return CFG_MEMO_;
   const sh = ss.getSheetByName(TAB.CH);
   const c = {};
   if (!sh || sh.getLastRow() < 2) return c;
@@ -536,6 +550,7 @@ function config_(ss) {
     const k = String(r[0]).trim();
     if (k) c[k] = r[1];
   });
+  CFG_MEMO_ = c;
   return c;
 }
 
@@ -779,7 +794,7 @@ function createOrder(p, pin) {
         if (!String(r[kc['Địa chỉ']]).trim() && dc) r[kc['Địa chỉ']] = dc;
         if (!String(r[kc['Kênh']]).trim() && kenh) r[kc['Kênh']] = kenh;   // kênh khách = kênh ĐẦU TIÊN (first touch), không ghi đè
         if (!maKH) { maKH = nextKhId_(kh); r[kc['Mã KH']] = maKH; }
-        kh.sh.getRange(ri + 2, 1, 1, r.length).setValues([r]);
+        kh.sh.getRange(ri + 2, 1, 1, r.length).setValues(cells_([r]));
       } else {
         maKH = nextKhId_(kh);
         append_(kh, [toRow_(kh, {

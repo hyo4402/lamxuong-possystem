@@ -1,27 +1,29 @@
-/* Lưu sẵn giao diện để app mở nhanh. Trang của mình: ưu tiên bản mới trên mạng, mạng chậm/mất thì dùng bản đã lưu.
-   Dữ liệu đơn hàng (Apps Script) KHÔNG đi qua đây, luôn lấy trực tiếp. */
-const CACHE = 'lx-v2';
+/* Giao diện: trả ngay bản đã lưu, đồng thời tải bản mới ngầm cho lần mở sau.
+   Sửa bất kỳ file giao diện nào thì TĂNG SỐ ở CACHE để mọi máy nhận trọn bộ mới cùng lúc.
+   Dữ liệu đơn hàng (Apps Script) KHÔNG đi qua đây. */
+const CACHE = 'lx-v3', IMGS = 'lx-img';
 const SHELL = ['./', 'lich.html', 'baocao.html', 'config.js', 'bridge.js', 'app.js', 'app.css', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png'];
 const LIBS = /^https:\/\/(unpkg\.com|cdn\.jsdelivr\.net|cdnjs\.cloudflare\.com|fonts\.googleapis\.com|fonts\.gstatic\.com)\//;
+const DRIVE = /^https:\/\/(?:drive\.google\.com\/thumbnail\?(?:.*&)?id=|lh3\.googleusercontent\.com\/d\/)([-\w]{20,})/;
 
-self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())));
+self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(
-  caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('lx-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));
+  caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('lx-') && k !== CACHE && k !== IMGS).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 
 self.addEventListener('fetch', e => {
   const r = e.request;
   if (r.method !== 'GET') return;
-  if (new URL(r.url).origin === location.origin) e.respondWith(fresh(e, r));
+  if (new URL(r.url).origin === location.origin) e.respondWith(page(e, r));
   else if (LIBS.test(r.url)) e.respondWith(lib(r));
+  else if (r.destination === 'image' && DRIVE.test(r.url)) e.respondWith(photo(r));
 });
 
-async function fresh(e, r) {
-  const c = await caches.open(CACHE);
-  const net = fetch(r, { cache: 'no-cache' }).then(async res => { if (res.ok) await c.put(r, res.clone()); return res; });
-  e.waitUntil(net.catch(() => {}));
-  const old = await c.match(r, { ignoreSearch: true });
+async function page(e, r) {
+  const c = await caches.open(CACHE), old = await c.match(r, { ignoreSearch: true });
+  const net = fetch(r.url, { cache: 'no-cache' }).then(async res => { if (res.ok) await c.put(r.url.split('?')[0], res.clone()); return res; });
   if (!old) return net;
-  return Promise.race([net.catch(() => old), new Promise(ok => setTimeout(() => ok(old), 3000))]);
+  e.waitUntil(net.catch(() => {}));
+  return old;
 }
 async function lib(r) {
   const c = await caches.open(CACHE), old = await c.match(r);
@@ -29,4 +31,15 @@ async function lib(r) {
   const res = await fetch(r);
   if (res.ok || res.type === 'opaque') await c.put(r, res.clone());
   return res;
+}
+/* Ảnh sản phẩm: lấy bản nhẹ (webp) một lần rồi giữ trên máy. Lỗi thì để trình duyệt tải như cũ. */
+async function photo(r) {
+  const url = 'https://lh3.googleusercontent.com/d/' + r.url.match(DRIVE)[1] + '=w300-rw';
+  const c = await caches.open(IMGS), old = await c.match(url);
+  if (old) return old;
+  try {
+    const res = await fetch(url, { mode: 'cors', credentials: 'omit' });
+    if (res.ok && /^image\//.test(res.headers.get('content-type') || '')) { await c.put(url, res.clone()); return res; }
+  } catch (err) {}
+  return fetch(r);
 }

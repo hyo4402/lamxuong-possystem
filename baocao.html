@@ -254,16 +254,32 @@ $('btnGo').onclick = () => { if ($('dFrom').value && $('dTo').value) load($('dFr
 $('btnRefresh').onclick = () => { if (D) load(D.range.fromIso, D.range.toIso); };
 
 /* ---------- Tải dữ liệu ---------- */
+/* Giữ vài báo cáo gần nhất trên máy: mở là thấy ngay (giờ cập nhật ghi rõ trên trang), số mới tải ngầm */
+function dashGet(k) { try { return (JSON.parse(localStorage.getItem('dash_cache') || '{}')[k] || {}).d || null; } catch (e) { return null; } }
+function dashPut(k, d) {
+  try {
+    const m = JSON.parse(localStorage.getItem('dash_cache') || '{}'); m[k] = { t: Date.now(), d };
+    Object.keys(m).sort((a, b) => m[b].t - m[a].t).slice(4).forEach(x => delete m[x]);
+    localStorage.setItem('dash_cache', JSON.stringify(m));
+  } catch (e) {}
+}
+let WANT = '';
 function load(from, to, silent) {
+  const k = from + '|' + to, old = !silent && PIN && dashGet(k);
+  WANT = k;
+  if (old) { show(old); silent = true; }
   if (BUSY) return; BUSY = true;
   $('btnRefresh').disabled = true; $('icRefresh').classList.add('spin');
   if (!silent) $('main').classList.add('dim');
   google.script.run
-    .withSuccessHandler(d => { BUSY = false; done(); show(d); })
+    .withSuccessHandler(d => {
+      BUSY = false; done(); dashPut(k, d);
+      if (WANT === k) show(d); else { const [f, t] = WANT.split('|'); load(f, t); }   // đã bấm khoảng ngày khác trong lúc chờ
+    })
     .withFailureHandler(err => {
       BUSY = false; done();
       const m = err && err.message || String(err);
-      if (/PIN|ma_pin_chu/.test(m)) { try { localStorage.removeItem('dash_pin'); } catch (e) {} PIN = ''; return askPin(m, /^Chưa đặt/.test(m)); }
+      if (/PIN|ma_pin_chu/.test(m)) { try { localStorage.removeItem('dash_pin'); localStorage.removeItem('dash_cache'); } catch (e) {} PIN = ''; return askPin(m, /^Chưa đặt/.test(m)); }
       toast(m);
     }).getDashboard(from, to, PIN);
 }
@@ -283,6 +299,7 @@ $('pinForm').onsubmit = e => {
   const [f, t] = RANGES[2][1]();
   google.script.run.withSuccessHandler(d => {
     try { localStorage.setItem('dash_pin', PIN); } catch (e) {}
+    dashPut(iso(f) + '|' + iso(t), d);
     $('pinBtn').disabled = false; $('pinBtn').textContent = 'Xem báo cáo';
     $('gate').hidden = true; show(d);
   }).withFailureHandler(err => {

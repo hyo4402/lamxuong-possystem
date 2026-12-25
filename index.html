@@ -666,6 +666,20 @@ function toPh(el) {
 }
 
 /* ---------- KHỞI ĐỘNG ---------- */
+let LAST_RAW = '';
+/* Lưu đơn xong: đánh dấu dữ liệu lưu tạm đã cũ, và thêm đơn vào lịch đã lưu để bấm sang Lịch giao là thấy ngay */
+function afterOrder(b, hen) {
+  LAST_RAW = '';
+  try {
+    const p = JSON.parse(localStorage.getItem('pos_cache') || 'null');
+    if (p) { p.stale = true; localStorage.setItem('pos_cache', JSON.stringify(p)); }
+    const s = JSON.parse(localStorage.getItem('sched_cache') || 'null');
+    if (s && hen) {
+      if (!s.d.some(o => o.ma === b.ma)) s.d.push({ ma: b.ma, hen, st: 'Chờ xác nhận', ten: b.ten || '', sdt: b.sdt || '', dc: b.dc || '', sp: b.items.map(i => i.name + ' x' + i.qty + (i.note ? ' (' + i.note + ')' : '')).join('; '), tong: b.tong, conlai: b.conlai, tt: b.tt || '', kenh: b.kenh || '', note: b.note || '' });
+      s.stale = true; localStorage.setItem('sched_cache', JSON.stringify(s));
+    }
+  } catch (e) {}
+}
 function applyData(d) {
   P = d.products; C = d.customers; SHOP = d.shop; PROMOS = d.promos || []; if (d.loyalty) LOY = d.loyalty;
   LAST_SYNC = Date.now();
@@ -673,7 +687,7 @@ function applyData(d) {
   if (BOOT.web) try { localStorage.setItem('pos_cache', JSON.stringify({ t: Date.now(), d })); } catch (e) {}
 }
 function readCache() {
-  try { const c = JSON.parse(localStorage.getItem('pos_cache') || 'null'); return c && Date.now() - c.t < 7 * 864e5 ? c.d : null; } catch (e) { return null; }
+  try { const c = JSON.parse(localStorage.getItem('pos_cache') || 'null'); return c && Date.now() - c.t < 30 * 864e5 ? c : null; } catch (e) { return null; }
 }
 /* Lấy lại dữ liệu mới nhất (SP, tồn kho, khách, điểm) mà không mất đơn đang nhập.
    Chạy khi bấm "Đơn mới", khi quay lại cửa sổ sau 2 phút, và 5 phút/lần. */
@@ -682,7 +696,12 @@ function refreshData() {
   if (SYNCING || BUSY || !P.length) return;
   SYNCING = true;
   google.script.run
-    .withSuccessHandler(d => { SYNCING = false; applyData(d); buildGroups(); renderCats(); renderGrid(); renderTotals(); recheckPhone(); })
+    .withSuccessHandler(d => {
+      SYNCING = false;
+      const raw = JSON.stringify(d), same = raw === LAST_RAW;
+      applyData(d); LAST_RAW = raw;
+      if (same) return;   // không có gì mới thì khỏi vẽ lại
+      buildGroups(); renderCats(); renderGrid(); renderTotals(); recheckPhone(); })
     .withFailureHandler(e => {
       SYNCING = false;
       if (/PIN/.test((e && e.message) || '')) {   // PIN đã bị đổi -> hỏi lại
@@ -729,7 +748,12 @@ function boot() {
   if (INIT && INIT.needPin) {
     let saved = ''; try { saved = localStorage.getItem('pos_pin') || ''; } catch (e) {}
     const cache = saved && readCache();
-    if (cache) { PIN = saved; initPos(cache); LAST_SYNC = 0; setTimeout(refreshData, 50); }   // hiện ngay từ bản lưu tạm, tải bản mới ngầm
+    if (cache) {
+      PIN = saved; initPos(cache.d); LAST_RAW = JSON.stringify(cache.d);
+      try { localStorage.setItem('pos_cache', JSON.stringify(cache)); } catch (e) {}   // initPos vừa ghi lại giờ mới, trả về giờ thật
+      if (!cache.stale && Date.now() - cache.t < 60000) LAST_SYNC = cache.t;   // vừa tải xong (chuyển tab qua lại) thì khỏi tải nữa
+      else { LAST_SYNC = 0; setTimeout(refreshData, 50); }
+    }   // hiện ngay từ bản lưu tạm, tải bản mới ngầm
     else if (saved) tryPin(saved); else askPin('');
     setTimeout(loadLibs, 1200);
     return;
@@ -1368,7 +1392,7 @@ $('btnSave').onclick = () => {
   };
   const done = () => { BUSY = false; setBtn('btnSave', 'ph-floppy-disk', 'Lưu đơn'); renderTotals(); };
   run('createOrder', [payload], b => {
-    done();
+    done(); afterOrder(b, payload.hen);
     b.items.forEach(i => { const p = P.find(x => x.sku === i.sku); if (p && tracked(p)) p.stock -= i.qty; });
     buildGroups();
     if (b.sdt && b.loyalty) LOY.map[b.sdt] = b.loyalty;

@@ -95,6 +95,10 @@
   .pin .err { color: var(--late); font-size: 12px; min-height: 16px; text-align: center; }
   .wd { display: none; }
   .late-bar { display: none; }
+  .old { margin: 0; font-size: 13px; color: var(--late); }
+  #reload.spin { animation: spin .9s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { #reload.spin { animation: none; opacity: .5; } }
   .call { color: var(--accent); font-weight: 600; text-decoration: none; }
 
   /* ---------- Điện thoại: lịch tháng / tuần, bấm ngày thì đơn hiện bên dưới ---------- */
@@ -210,6 +214,7 @@
       <button class="late-bar" id="lateBar" type="button" hidden></button>
       <button class="ico" id="reload" title="Tải lại dữ liệu" aria-label="Tải lại dữ liệu">⟳</button>
     </div>
+    <p class="old" id="old" role="status" hidden></p>
     <div class="body" id="body"><div class="grid" id="grid"></div></div>
     <div class="legend">
       <span><i style="background:var(--st-wait)"></i>Chờ xác nhận</span>
@@ -407,14 +412,33 @@ function side() {
   $('list').innerHTML = h || '<div class="empty">Ngày này không có đơn.</div>';
 }
 
+let HAS = false, RAW = '', LOADING = false, SAVED = 0;
+function fromCache() {   // hiện ngay lịch đã lưu lần trước
+  try {
+    const c = JSON.parse(localStorage.getItem('sched_cache') || 'null');
+    if (!PIN || !c || !Array.isArray(c.d) || Date.now() - c.t > 30 * 864e5) return;
+    ORDERS = c.d; RAW = JSON.stringify(c.d); SAVED = c.t; HAS = true; render();
+  } catch (e) {}
+}
 var PIN = '';
 try { PIN = localStorage.getItem('pos_pin') || ''; } catch (e) {}
 function askPin(msg) { $('load').hidden = true; $('pinBox').hidden = false; $('pinErr').textContent = msg || ''; $('pinIn').focus(); }
 function load() {
   if (!PIN) return askPin();
-  $('load').hidden = false; $('load').textContent = 'Đang tải đơn…';
-  google.script.run.withSuccessHandler(d => { ORDERS = d || []; $('load').hidden = true; $('pinBox').hidden = true; try { localStorage.setItem('pos_pin', PIN); } catch (e) {} render(); })
-    .withFailureHandler(e => { if (/PIN/i.test(e.message)) { PIN = ''; try { localStorage.removeItem('pos_pin'); } catch (x) {} return askPin(e.message); } $('load').textContent = 'Lỗi: ' + e.message; }).getSchedule();
+  if (LOADING) return;
+  LOADING = true; $('reload').classList.add('spin');
+  if (!HAS) { $('load').hidden = false; $('load').textContent = 'Đang tải đơn…'; }   // đã có bản lưu thì tải ngầm, không che màn hình
+  const end = () => { LOADING = false; $('reload').classList.remove('spin'); };
+  google.script.run.withSuccessHandler(d => {
+    end(); $('old').hidden = true;
+    const raw = JSON.stringify(d || []), same = HAS && raw === RAW;
+    try { localStorage.setItem('sched_cache', '{"t":' + Date.now() + ',"d":' + raw + '}'); } catch (e) {}
+    RAW = raw; HAS = true; SAVED = Date.now(); ORDERS = d || []; $('load').hidden = true; $('pinBox').hidden = true; try { localStorage.setItem('pos_pin', PIN); } catch (e) {}
+    if (!same) render();   // không có gì mới thì giữ nguyên màn hình
+  })
+    .withFailureHandler(e => { end(); if (/PIN/i.test(e.message)) { PIN = ''; HAS = false; ORDERS = []; try { ['pos_pin', 'pos_cache', 'sched_cache'].forEach(k => localStorage.removeItem(k)); } catch (x) {} return askPin(e.message); }
+      if (HAS) { $('old').hidden = false; $('old').textContent = 'Chưa tải được đơn mới, đang xem bản lưu lúc ' + new Date(SAVED).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }); return; }
+      $('load').hidden = false; $('load').textContent = 'Lỗi: ' + e.message; }).getSchedule();
 }
 $('pinForm').addEventListener('submit', e => { e.preventDefault(); PIN = $('pinIn').value.trim(); load(); });
 $('lateBar').onclick = () => { SEL = SEL === LATE ? TODAY : LATE; render(); };
@@ -453,6 +477,7 @@ document.addEventListener('visibilitychange', () => {
   if (PIN && Date.now() - HID > 120000) load();
 });
 window.addEventListener('resize', () => ORDERS.length && render());
+fromCache();
 load();
 </script>
 </body>

@@ -19,5 +19,16 @@
     nav.addEventListener('click', function (e) { const a = e.target.closest('a'); if (a && a.classList.contains('on')) { e.preventDefault(); window.scrollTo({ top: 0, behavior: 'smooth' }); } });
     document.body.appendChild(nav);
   }
+  // Tải ngầm lịch giao khi đang ở trang Tạo đơn, để bấm sang là có sẵn
+  if (standalone && window.__LX_PREFETCH !== false && /(^|\/)(index\.html)?$/.test(location.pathname)) {
+    const warm = function () {
+      let pin = '', at = 0;
+      try { pin = localStorage.getItem('pos_pin') || ''; const c = JSON.parse(localStorage.getItem('sched_cache') || 'null'); at = c && !c.stale ? c.t : 0; } catch (e) {}
+      if (!pin || document.hidden || Date.now() - at < 180000) return;
+      google.script.run.withSuccessHandler(function (d) { try { localStorage.setItem('sched_cache', JSON.stringify({ t: Date.now(), d: d || [] })); } catch (e) {} })
+        .withFailureHandler(function () {}).getSchedule();
+    };
+    setTimeout(warm, 2500); setInterval(warm, 60000);
+  }
   if ('serviceWorker' in navigator && window.top === window) navigator.serviceWorker.register('sw.js').catch(function () {});
 })();
