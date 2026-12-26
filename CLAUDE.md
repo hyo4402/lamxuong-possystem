@@ -27,17 +27,17 @@ SePay (biến động số dư VietinBank) → n8n (integrations/n8n) → Api.gs
 |---|---|
 | `index.html` | Trang tạo đơn trên GitHub. Sinh ra từ `apps-script/Popup.html` (xem "Đồng bộ Popup → index") |
 | `lich.html` | Lịch giao hàng trên GitHub, xem được trên điện thoại |
-| `don.html` | Màn Đơn hàng trong app: lọc theo ngày đặt / hẹn giao / trạng thái, bấm vào đơn xem chi tiết. Chỉ xem, gọi `getOrders` |
+| `don.html` | Màn Đơn hàng trong app: lọc theo ngày đặt / hẹn giao / trạng thái, bấm vào đơn xem chi tiết, đổi trạng thái bằng một chạm, "Sửa đơn" để sửa món, tiền, ngày hẹn, ghi chú, khách. Gọi `getOrders`, `updateOrder` |
 | `baocao.html` | Dashboard chủ shop trên GitHub, dùng PIN `ma_pin_chu` |
 | `bridge.js`, `config.js` | Cầu nối gọi API và link API |
 | `app.js`, `app.css`, `sw.js`, `manifest.webmanifest`, `icons/` | App màn hình chính (PWA): thanh tab, mở khi mạng yếu. Chỉ hiện khi mở từ icon. Thêm file giao diện mới thì thêm vào `SHELL` và tăng `CACHE` trong `sw.js` |
-| `apps-script/*.gs, *.html` | Mã nguồn Apps Script. Khớp bản đang chạy (phiên bản 22, 11:12 ngày 25/12/2026) |
+| `apps-script/*.gs, *.html` | Mã nguồn Apps Script. `updateOrder` trong `Code.gs` và `Api.gs` (26/12/2026) **chưa triển khai** |
 | `integrations/n8n/sepay-to-sheet.json` | Workflow v3: Webhook → HTTP gọi Apps Script → trả `{success:true}`. `<SEPAY_KEY>` và `<WEBHOOK_PATH>` là chỗ trống, điền trong n8n, không commit |
 | `integrations/chrome-extension/` | Extension MV3 (side panel + menu chuột phải) |
 
 ### Các file trong apps-script
 
-- `Code.gs`: hằng số, setup, mở Sheet, nghiệp vụ tạo đơn `createOrder`, bill, loyalty, combo, `getSchedule`, `getOrders`.
+- `Code.gs`: hằng số, setup, mở Sheet, nghiệp vụ tạo đơn `createOrder`, bill, loyalty, combo, `getSchedule`, `getOrders`, `updateOrder` (sửa đơn: chỉ gửi ô cần đổi; đổi món thì tính lại combo / hạng / điểm, chỉnh kho theo phần chênh và cập nhật hồ sơ khách).
 - `Api.gs`: `doPost`, bảng lệnh `API_FNS`, PIN và khoá chống dò sai, chống tạo trùng đơn qua `rid`, `sepayIn_`.
 - `Report.gs`: báo cáo kinh doanh và chân dung khách, ghi vào tab `BaoCao` / `_bc_data`.
 - `Dashboard.gs` + `Dashboardreport.html`: trang dashboard (`?page=baocao`, PIN chủ shop).
@@ -52,7 +52,7 @@ Code luôn đọc cột **theo tên tiêu đề**, không theo vị trí (xem `t
 |---|---|
 | `SanPham` | SKU, Tên SP, Danh mục, Giá bán, Tồn kho, Ngừng bán, Ảnh, Mô tả. Cột thêm: Nhóm SP, Màu / Mẫu, Size / Quy cách. Các dòng cùng Nhóm SP gộp thành 1 thẻ có bộ chọn biến thể |
 | `KhachHang` | Mã KH, Tên KH, SĐT, Địa chỉ, Kênh (kênh đầu tiên), Ngày tạo, Số đơn, Tổng chi tiêu (**không gồm ship**), Đơn gần nhất, Ghi chú, Hạng, Điểm |
-| `DonHang` | Mã đơn (`DHyyMMdd-NNN`), Ngày tạo, Mã KH, Tên KH, SĐT, Địa chỉ giao, Sản phẩm, Tạm tính, Giảm giá, Phí ship, Tổng, Đã cọc, Còn lại, Thanh toán, **Trạng thái**, **Ngày hẹn giao**, Ghi chú, Link bill, Kênh, Giảm KM, Khuyến mãi, Hạng, Giảm hạng, Điểm dùng, Giảm điểm, Điểm cộng, Cần cọc, **Trạng thái thanh toán** |
+| `DonHang` | Mã đơn (`DHyyMMdd-NNN`), Ngày tạo, Mã KH, Tên KH, SĐT, Địa chỉ giao, Sản phẩm, Tạm tính, Giảm giá, Phí ship, Tổng, Đã cọc, Còn lại, Thanh toán, **Trạng thái**, **Ngày hẹn giao**, Ghi chú, Link bill, Kênh, Giảm KM, Khuyến mãi, Hạng, Giảm hạng, Điểm dùng, Giảm điểm, Điểm cộng, Cần cọc, **Trạng thái thanh toán**, Đã hoàn kho (TRUE = hủy trong app, hàng đã cộng lại kho; cột tự thêm ở lần hủy đầu tiên) |
 | `ChiTietDon` | Mã đơn, Ngày, SKU, Tên SP, SL, Đơn giá, Thành tiền, Ghi chú dòng |
 | `KhuyenMai` | Tên KM, Loại (`Combo (tự áp)`), Nhóm SP, Số lượng, Giá combo, Bật, Ghi chú |
 | `HangThanhVien` | Hạng, Chi tiêu 12 tháng từ, Giảm %, Giảm tối đa trên hàng combo %, Ghi chú |

@@ -21,7 +21,7 @@ const LOAI_KM = ['Combo (tự áp)'];   // sau này thêm: Giảm % (chọn), Gi
 // Các dòng cùng "Nhóm SP" gộp thành 1 thẻ ngoài lưới, bấm vào chọn Màu / Size.
 const COLS_OPT = {
   SP: ['Nhóm SP', 'Màu / Mẫu', 'Size / Quy cách'],
-  DH: ['Kênh', 'Giảm KM', 'Khuyến mãi', 'Hạng', 'Giảm hạng', 'Điểm dùng', 'Giảm điểm', 'Điểm cộng', 'Cần cọc'],
+  DH: ['Kênh', 'Giảm KM', 'Khuyến mãi', 'Hạng', 'Giảm hạng', 'Điểm dùng', 'Giảm điểm', 'Điểm cộng', 'Cần cọc', 'Đã hoàn kho'],
   KH: ['Hạng', 'Điểm']
 };
 
@@ -307,7 +307,7 @@ function promos_(ss) {
 /**
  * Tính combo. lines = [{g, price, qty}], promos = promos_().
  * Mỗi nhóm: gom combo nhiều món trước (4 rồi 2), lấy món giá cao trước. Trả {total, applied:[{name,n,disc}]}
- * (Popup.html có bản giống hệt để hiện tổng tiền trước khi lưu — sửa thì sửa cả 2.)
+ * (Popup.html, index.html và don.html có bản tương tự để hiện tổng tiền trước khi lưu — sửa thì sửa hết.)
  */
 function comboCalc_(lines, promos) {
   const res = { total: 0, paid: 0, applied: [] };
@@ -1027,34 +1027,44 @@ function getSchedule() {
 /** Mọi đơn (kể cả đã hủy / chưa hẹn ngày) kèm danh sách món, mới nhất trước. Cho màn Đơn hàng trong app. */
 function getOrders(pin) {
   guard_(pin);
-  const ss = ss_(), dh = table_(ss, 'DH'), c = dh.col, ct = table_(ss, 'CT'), k = ct.col;
-  const lines = {};
-  ct.rows.forEach(function (r) {
-    const id = String(r[k['Mã đơn']]).trim();
-    if (!id) return;
-    const d = r[k['Ngày']];
-    (lines[id] = lines[id] || []).push({ t: d instanceof Date ? d.getTime() : 0, n: String(r[k['Tên SP']] || r[k['SKU']] || ''),
-      q: Number(r[k['SL']]) || 0, p: Number(r[k['Đơn giá']]) || 0, a: Number(r[k['Thành tiền']]) || 0, g: String(r[k['Ghi chú dòng']] || '') });
-  });
-  const val = function (r, h) { return c[h] === undefined || r[c[h]] == null ? '' : r[c[h]]; };
-  const day = function (v) { return v instanceof Date ? Utilities.formatDate(v, TZ, 'yyyy-MM-dd') : ''; };
+  const ss = ss_(), dh = table_(ss, 'DH'), lines = {};
+  ctLines_(table_(ss, 'CT')).forEach(function (l) { (lines[l.ma] = lines[l.ma] || []).push(l); });
   const out = [];
   dh.rows.forEach(function (r) {
-    const ma = String(val(r, 'Mã đơn')).trim();
-    if (!ma) return;
-    const tao = val(r, 'Ngày tạo'), m = ma.match(/^DH(\d\d)(\d\d)(\d\d)/);
-    const num = function (h) { return Number(val(r, h)) || 0; };
-    out.push({
-      ma: ma, ngay: day(tao) || (m ? '20' + m[1] + '-' + m[2] + '-' + m[3] : ''),   // ô Ngày tạo trống thì lấy ngày trong mã đơn
-      gio: tao instanceof Date ? Utilities.formatDate(tao, TZ, 'HH:mm') : '', hen: day(val(r, 'Ngày hẹn giao')),
-      st: String(val(r, 'Trạng thái')).trim() || TRANG_THAI[0], ttt: String(val(r, 'Trạng thái thanh toán')).trim(),
-      ten: String(val(r, 'Tên KH')), sdt: normPhone_(val(r, 'SĐT')), dc: String(val(r, 'Địa chỉ giao')), kenh: String(val(r, 'Kênh')),
-      tt: String(val(r, 'Thanh toán')), note: String(val(r, 'Ghi chú')),
-      giam: num('Giảm giá'), ship: num('Phí ship'), tong: num('Tổng'), coc: num('Đã cọc'), conlai: num('Còn lại'),
-      items: orderLines_(lines[ma] || [], num('Tạm tính'))
-    });
+    const ma = String(r[dh.col['Mã đơn']]).trim();
+    if (ma) out.push(orderView_(dh, r, lines[ma] || []));
   });
   return out.sort(function (a, b) { return b.ngay.localeCompare(a.ngay) || b.ma.localeCompare(a.ma); });
+}
+
+// Các dòng ChiTietDon (của 1 đơn nếu có ma). i = vị trí dòng trong t.rows
+function ctLines_(t, ma) {
+  const k = t.col, out = [];
+  t.rows.forEach(function (r, i) {
+    const id = String(r[k['Mã đơn']]).trim(), d = r[k['Ngày']];
+    if (!id || (ma && id !== ma)) return;
+    out.push({ ma: id, i: i, t: d instanceof Date ? d.getTime() : 0, s: String(r[k['SKU']]).trim(), n: String(r[k['Tên SP']] || r[k['SKU']] || ''),
+      q: Number(r[k['SL']]) || 0, p: Number(r[k['Đơn giá']]) || 0, a: Number(r[k['Thành tiền']]) || 0, g: String(r[k['Ghi chú dòng']] || '') });
+  });
+  return out;
+}
+
+function orderView_(dh, r, lines) {
+  const c = dh.col;
+  const val = function (h) { return c[h] === undefined || r[c[h]] == null ? '' : r[c[h]]; };
+  const day = function (v) { return v instanceof Date ? Utilities.formatDate(v, TZ, 'yyyy-MM-dd') : ''; };
+  const num = function (h) { return Number(val(h)) || 0; };
+  const ma = String(val('Mã đơn')).trim(), tao = val('Ngày tạo'), m = ma.match(/^DH(\d\d)(\d\d)(\d\d)/);
+  return {
+    ma: ma, ngay: day(tao) || (m ? '20' + m[1] + '-' + m[2] + '-' + m[3] : ''),   // ô Ngày tạo trống thì lấy ngày trong mã đơn
+    gio: tao instanceof Date ? Utilities.formatDate(tao, TZ, 'HH:mm') : '', hen: day(val('Ngày hẹn giao')),
+    st: String(val('Trạng thái')).trim() || TRANG_THAI[0], ttt: String(val('Trạng thái thanh toán')).trim(),
+    ten: String(val('Tên KH')), sdt: normPhone_(val('SĐT')), dc: String(val('Địa chỉ giao')), kenh: String(val('Kênh')),
+    tt: String(val('Thanh toán')), note: String(val('Ghi chú')),
+    giam: num('Giảm giá'), ship: num('Phí ship'), tong: num('Tổng'), coc: num('Đã cọc'), conlai: num('Còn lại'),
+    tam: num('Tạm tính'), km: num('Giảm KM'), kmText: String(val('Khuyến mãi')), hang: String(val('Hạng')), hg: num('Giảm hạng'), pd: num('Giảm điểm'),
+    items: orderLines_(lines, num('Tạm tính')).map(function (l) { return { s: l.s, n: l.n, q: l.q, p: l.p, a: l.a, g: l.g }; })
+  };
 }
 
 /** Mã đơn từng bị dùng lại thì ChiTietDon có dòng của cả 2 đơn: chỉ lấy lần ghi sau cùng, nếu lần đó mới khớp Tạm tính. */
@@ -1063,7 +1073,191 @@ function orderLines_(ls, tam) {
   if (sum(ls) !== tam) {
     const last = Math.max.apply(null, ls.map(function (l) { return l.t; }).concat(0));
     const only = ls.filter(function (l) { return l.t === last; });
-    if (sum(only) === tam) ls = only;
+    if (sum(only) === tam) return only;
   }
-  return ls.map(function (l) { return { n: l.n, q: l.q, p: l.p, a: l.a, g: l.g }; });
+  return ls;
+}
+
+/* ======================= SỬA ĐƠN (màn Đơn hàng trong app) ======================= */
+const HOAN_KHO = 'Đã hoàn kho';   // TRUE = đơn hủy trong app, hàng đã cộng lại vào kho
+
+/**
+ * Sửa đơn. p chỉ chứa ô cần đổi, ô không gửi thì giữ nguyên:
+ *   st, hen ('yyyy-mm-dd' | ''), note, ten, sdt, dc, kenh, tt, ship, giam (giảm tay), coc + cocCu, items: [{s, n, q, p, g}]
+ * - Đổi món: tính lại combo, giảm hạng (giữ hạng lúc đặt), giữ số điểm đã dùng, chỉnh tồn kho theo phần chênh.
+ * - Hủy đơn: cộng hàng lại kho. Mở lại đơn đã hủy: trừ kho lần nữa.
+ * Gửi lại cùng nội dung (mạng rớt) vẫn ra cùng kết quả. Trả về đơn sau khi sửa, dạng như getOrders.
+ */
+function updateOrder(ma, p, pin) {
+  guard_(pin);
+  p = p || {}; ma = String(ma || '').trim();
+  const has = function (k) { return p[k] !== undefined && p[k] !== null; };
+  const tien = function (k, ten) { const n = Math.round(Number(p[k])); if (!(n >= 0)) throw new Error(ten + ' không hợp lệ'); return n; };
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) throw new Error('Đang có đơn khác được lưu, thử lại sau vài giây');
+  try {
+    const ss = ss_(), cfg = config_(ss), dh = table_(ss, 'DH'), c = dh.col;
+    let ri = -1;
+    for (let i = dh.rows.length - 1; i >= 0 && ri < 0; i--) if (String(dh.rows[i][c['Mã đơn']]).trim() === ma) ri = i;
+    if (!ma || ri < 0) throw new Error('Không tìm thấy đơn ' + ma);
+    const r = dh.rows[ri], old = r.slice(), ct = table_(ss, 'CT'), ctAll = ctLines_(ct, ma);
+    const cu = orderView_(dh, old, ctAll), chg = {};
+    const set = function (h, v) { if (c[h] !== undefined) { r[c[h]] = v; chg[h] = v; } };
+    const num = function (h) { return c[h] === undefined ? 0 : Number(old[c[h]]) || 0; };
+
+    // ---- Ô chữ
+    const st = has('st') ? String(p.st) : cu.st;
+    if (has('st')) { if (TRANG_THAI.indexOf(st) < 0) throw new Error('Trạng thái không hợp lệ'); if (st !== cu.st) set('Trạng thái', st); }
+    if (has('tt')) { if (THANH_TOAN.indexOf(p.tt) < 0) throw new Error('Hình thức thanh toán không hợp lệ'); set('Thanh toán', p.tt); }
+    if (has('kenh')) { if (p.kenh && KENH.indexOf(p.kenh) < 0) throw new Error('Kênh không hợp lệ'); set('Kênh', p.kenh); }
+    [['note', 'Ghi chú'], ['ten', 'Tên KH'], ['dc', 'Địa chỉ giao']].forEach(function (x) { if (has(x[0])) set(x[1], String(p[x[0]]).trim()); });
+    let hen = null;
+    if (has('hen')) {
+      if (p.hen && !/^\d{4}-\d{2}-\d{2}$/.test(p.hen)) throw new Error('Ngày hẹn giao không hợp lệ');
+      hen = p.hen ? Utilities.parseDate(p.hen, TZ, 'yyyy-MM-dd') : '';
+      set('Ngày hẹn giao', hen);
+    }
+    let sdt = cu.sdt;
+    if (has('sdt')) {
+      sdt = normPhone_(p.sdt);
+      if (String(p.sdt).trim() && sdt.length !== 10) throw new Error('SĐT không hợp lệ (cần 10 số)');
+      if (sdt !== cu.sdt && num('Điểm dùng') > 0) throw new Error('Đơn này đã trừ điểm của khách cũ nên không đổi SĐT được');
+      if (sdt !== cu.sdt) set('SĐT', sdt);
+    }
+
+    // ---- Món
+    const doiMon = has('items'), doiKho = doiMon || st !== cu.st;
+    const sp = doiKho ? table_(ss, 'SP') : null, sc = sp && sp.col, idx = {};
+    if (sp) sp.rows.forEach(function (x, i) { const k = String(x[sc['SKU']]).trim(); if (k) idx[k] = i; });
+    let lines = cu.items;
+    if (doiMon) {
+      if (!p.items.length) throw new Error('Đơn phải còn ít nhất 1 sản phẩm. Muốn bỏ cả đơn thì chuyển sang Đã hủy');
+      lines = p.items.map(function (it) {
+        const sku = String(it.s || '').trim(), q = Math.floor(Number(it.q)), gia = Math.round(Number(it.p)), x = sp.rows[idx[sku]];
+        const truoc = cu.items.filter(function (l) { return l.s === sku && (sku || l.n === it.n); })[0];
+        if (!x && !truoc) throw new Error('Không tìm thấy SKU ' + sku);
+        if (!(q > 0)) throw new Error('Số lượng không hợp lệ: ' + (it.n || sku));
+        if (!(gia >= 0)) throw new Error('Giá không hợp lệ: ' + (it.n || sku));
+        return { s: sku, n: truoc ? truoc.n : spName_(sp, x), q: q, p: gia, a: q * gia, g: String(it.g || '').trim(),
+          grp: x && sc['Nhóm SP'] !== undefined ? gkey_(x[sc['Nhóm SP']]) : '' };
+      });
+    }
+
+    // ---- Tiền
+    const giamCu = cu.giam - cu.km - cu.hg - cu.pd;
+    const ship = has('ship') ? tien('ship', 'Phí ship') : cu.ship;
+    let giam = has('giam') ? tien('giam', 'Giảm giá') : giamCu, tong = cu.tong;
+    if (doiMon) {
+      const tam = lines.reduce(function (s, l) { return s + l.a; }, 0);
+      const km = comboCalc_(lines.map(function (l) { return { g: l.grp, price: l.p, qty: l.q }; }), promos_(ss));
+      const hang = cu.hang ? tiers_(ss).filter(function (t) { return t.name === cu.hang; })[0] : null;
+      const hg = hang ? loyaltyCalc_(tam - km.total, km.paid, hang, 0, 0, loyCfg_(cfg)).tierDisc : 0;
+      const pd = Math.min(cu.pd, tam - km.total - hg);
+      giam = Math.min(Math.max(giam, 0), tam - km.total - hg - pd);
+      tong = tam - km.total - hg - pd - giam + ship;
+      set('Sản phẩm', lines.map(function (l) { return l.n + ' x' + l.q + (l.g ? ' (' + l.g + ')' : ''); }).join('; '));
+      set('Tạm tính', tam); set('Giảm KM', km.total); set('Khuyến mãi', kmText_(km)); set('Giảm hạng', hg); set('Giảm điểm', pd);
+      set('Giảm giá', km.total + hg + pd + giam); set('Phí ship', ship);
+    } else if (has('ship') || has('giam')) {   // không đổi món: chỉ cộng trừ phần chênh, giữ nguyên các khoản khác
+      giam = Math.min(giam, giamCu + cu.tong - cu.ship);
+      tong = cu.tong + (ship - cu.ship) - (giam - giamCu);
+      set('Giảm giá', cu.giam + giam - giamCu); set('Phí ship', ship);
+    }
+    let coc = cu.coc;
+    if (has('coc')) {
+      coc = tien('coc', 'Số tiền đã trả');
+      // SePay có thể vừa cộng tiền trong lúc đang sửa -> không ghi đè
+      if (has('cocCu') && Number(p.cocCu) !== cu.coc && coc !== cu.coc) throw new Error('Đơn vừa có thêm tiền chuyển khoản. Đóng ra, tải lại rồi sửa tiếp');
+    }
+    const doiTien = doiMon || has('ship') || has('giam') || has('coc');
+    if (doiTien) {
+      set('Tổng', tong); set('Đã cọc', coc); set('Còn lại', Math.max(tong - coc, 0));
+      if (num('Cần cọc') > tong) set('Cần cọc', tong);
+      set('Trạng thái thanh toán', tong > 0 && coc >= tong ? 'Đã thanh toán' : coc > 0 ? 'Đã cọc' : 'Chưa thanh toán');
+    }
+    const doiHang = doiMon || has('giam');   // tiền hàng đổi thì điểm và chi tiêu của khách đổi theo
+    if (doiHang || sdt !== cu.sdt) set('Điểm cộng', sdt ? Math.max(0, Math.floor((tong - ship) / loyCfg_(cfg).per)) : 0);
+
+    // ---- Kho: phần đang giữ trước và sau khi sửa
+    if (doiKho && isTrue_(cfg.tru_ton_kho)) {
+      const daHoan = c[HOAN_KHO] !== undefined && isTrue_(old[c[HOAN_KHO]]), huy = st === 'Đã hủy', lech = {};
+      if (!daHoan) cu.items.forEach(function (l) { lech[l.s] = (lech[l.s] || 0) + l.q; });
+      if (!huy) lines.forEach(function (l) { lech[l.s] = (lech[l.s] || 0) - l.q; });
+      Object.keys(lech).forEach(function (k) {
+        const x = sp.rows[idx[k]];
+        if (!lech[k] || !x || String(x[sc['Tồn kho']]).trim() === '' || !isFinite(Number(x[sc['Tồn kho']]))) return;
+        sp.sh.getRange(idx[k] + 2, sc['Tồn kho'] + 1).setValue(Number(x[sc['Tồn kho']]) + lech[k]);
+      });
+      if (huy !== daHoan) { optCol_(dh, HOAN_KHO); set(HOAN_KHO, huy); }
+    }
+
+    // ---- Ghi DonHang (chỉ các ô đã đổi), rồi ChiTietDon
+    Object.keys(chg).forEach(function (h) { dh.sh.getRange(ri + 2, c[h] + 1).setValue(cell_(chg[h])); });
+    if (doiMon) {
+      const tao = old[c['Ngày tạo']], ngay = tao instanceof Date ? tao : ctAll.length ? new Date(ctAll[ctAll.length - 1].t) : new Date();
+      const rows = lines.map(function (l, i) {
+        const x = ctAll[i] ? ct.rows[ctAll[i].i].slice() : ct.headers.map(function () { return ''; });
+        const v = { 'Mã đơn': ma, 'Ngày': ngay, 'SKU': l.s, 'Tên SP': l.n, 'SL': l.q, 'Đơn giá': l.p, 'Thành tiền': l.a, 'Ghi chú dòng': l.g };
+        Object.keys(v).forEach(function (h) { x[ct.col[h]] = v[h]; });
+        return x;
+      });
+      rows.slice(0, ctAll.length).forEach(function (x, i) { ct.sh.getRange(ctAll[i].i + 2, 1, 1, x.length).setValues(cells_([x])); });
+      append_(ct, rows.slice(ctAll.length));
+      ctAll.slice(rows.length).reverse().forEach(function (l) { ct.sh.deleteRow(l.i + 2); });   // xoá từ dưới lên để không lệch dòng
+    }
+    SpreadsheetApp.flush();
+    if (hen) ensureDates_(dh, ri + 2, { 'Ngày hẹn giao': hen });
+
+    // ---- Khách hàng
+    if (doiHang || has('sdt') || has('ten') || has('dc') || (st === 'Đã hủy') !== (cu.st === 'Đã hủy')) {
+      const maKH = syncCustomer_(ss, dh, sdt, r, cu);
+      if (sdt !== cu.sdt) {
+        dh.sh.getRange(ri + 2, c['Mã KH'] + 1).setValue(maKH);
+        if (cu.sdt) syncCustomer_(ss, dh, cu.sdt, null, cu);
+      }
+      SpreadsheetApp.flush();
+    }
+    return orderView_(dh, r, lines.map(function (l) { return { s: l.s, n: l.n, q: l.q, p: l.p, a: l.a, g: l.g, t: 0 }; }));
+  } finally { lock.releaseLock(); }
+}
+
+// Thêm cột tuỳ chọn vào cuối tab nếu Sheet chưa có
+function optCol_(t, h) {
+  if (t.col[h] !== undefined) return;
+  const n = t.headers.length + 1;
+  if (n > t.sh.getMaxColumns()) t.sh.insertColumnsAfter(t.sh.getMaxColumns(), 1);
+  t.sh.getRange(1, n).setValue(h).setFontWeight('bold');
+  t.headers.push(h); t.col[h] = n - 1;
+}
+
+/**
+ * Tính lại 1 khách từ DonHang (số đơn, chi tiêu, đơn gần nhất, hạng, điểm). dh.rows phải là dữ liệu sau khi sửa.
+ * r = dòng đơn vừa sửa: khách chưa có thì tạo mới; tên / địa chỉ trong hồ sơ còn giống đơn cũ thì sửa theo. Trả về Mã KH.
+ */
+function syncCustomer_(ss, dh, sdt, r, cu) {
+  if (!sdt) return '';
+  const kh = table_(ss, 'KH'), k = kh.col, c = dh.col, a = { n: 0, s: 0, last: null };
+  dh.rows.forEach(function (x) {
+    if (normPhone_(x[c['SĐT']]) !== sdt || !String(x[c['Mã đơn']]).trim() || String(x[c['Trạng thái']]).trim() === 'Đã hủy') return;
+    a.n++; a.s += (Number(x[c['Tổng']]) || 0) - (Number(x[c['Phí ship']]) || 0);
+    const d = x[c['Ngày tạo']];
+    if (d instanceof Date && (!a.last || d > a.last)) a.last = d;
+  });
+  const loy = loyaltyMap_(dh, new Date(), sdt)[sdt] || { s: 0, p: 0 };
+  const v = { 'Số đơn': a.n, 'Tổng chi tiêu': a.s, 'Hạng': tierOf_(tiers_(ss), loy.s).name, 'Điểm': loy.p };
+  if (a.last) v['Đơn gần nhất'] = a.last;
+  const i = kh.rows.findIndex(function (x) { return normPhone_(x[k['SĐT']]) === sdt; });
+  const ten = r ? String(r[c['Tên KH']]).trim() : '', dc = r ? String(r[c['Địa chỉ giao']]).trim() : '';
+  if (i < 0) {
+    if (!r) return '';
+    v['Mã KH'] = nextKhId_(kh); v['Tên KH'] = ten; v['SĐT'] = sdt; v['Địa chỉ'] = dc; v['Ngày tạo'] = new Date();
+    v['Kênh'] = c['Kênh'] === undefined ? '' : String(r[c['Kênh']]);
+    append_(kh, [toRow_(kh, v)]);
+    return v['Mã KH'];
+  }
+  const x = kh.rows[i], hs = function (h) { return String(x[k[h]]).trim(); };
+  if (ten && ten !== hs('Tên KH') && (!hs('Tên KH') || hs('Tên KH') === cu.ten.trim())) v['Tên KH'] = ten;
+  if (dc && dc !== hs('Địa chỉ') && (!hs('Địa chỉ') || hs('Địa chỉ') === cu.dc.trim())) v['Địa chỉ'] = dc;
+  Object.keys(v).forEach(function (h) { if (k[h] !== undefined) kh.sh.getRange(i + 2, k[h] + 1).setValue(cell_(v[h])); });
+  return hs('Mã KH');
 }

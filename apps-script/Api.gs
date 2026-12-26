@@ -16,6 +16,7 @@ const API_FNS = {
   getDashboard: function (a) { return getDashboard(a[0], a[1], a[2]); },
   getSchedule: function (a, pin) { guard_(pin); return getSchedule(); },
   getOrders: function (a, pin) { return getOrders(pin); },
+  updateOrder: function (a, pin) { return updateOrder(a[0], a[1], pin); },
   getImageData: function (a, pin) { return apiImage_(a[0], pin); },
   sepayIn: function (a) { return sepayIn_(a[0], a[1]); }
 };
