@@ -157,6 +157,13 @@
   .acitem .meta2 { grid-column: 1 / -1; color: var(--muted); font-size: 12px; }
   .acitem mark { background: #f6e7b8; color: inherit; border-radius: 3px; padding: 0 1px; }
   .acempty { padding: 10px; color: var(--muted); font-size: 12.5px; }
+  .quick { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border: 0; border-radius: var(--r); background: var(--accent-soft); color: var(--accent); font-weight: 600; font-size: 13px; white-space: nowrap; cursor: pointer; }
+  .quick .ph { font-size: 17px; }
+  .block-head .tag { margin-left: auto; }
+  .qbox { display: grid; gap: 8px; margin-bottom: 12px; }
+  .qbox textarea { width: 100%; min-height: 84px; height: auto; padding: 9px 11px; line-height: 1.45; resize: vertical; }
+  .qbox .qrow { display: flex; justify-content: flex-end; gap: 8px; }
+  .qmsg { margin: 0 0 10px; font-size: 12.5px; color: var(--muted); }
   .suggest { margin-top: 8px; font-size: 12.5px; color: var(--muted); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .suggest b { color: var(--text); }
   .suggest button { height: 28px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--accent); background: transparent; color: var(--accent); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
@@ -458,7 +465,12 @@
 
   <section class="order" id="orderPanel">
     <div class="block">
-      <div class="block-head"><h2>Khách hàng</h2><span id="cusTag" class="tag" hidden></span></div>
+      <div class="block-head"><h2>Khách hàng</h2><span id="cusTag" class="tag" hidden></span><button type="button" class="quick" id="btnQuick" aria-expanded="false" aria-controls="qBox"><i class="ph ph-clipboard-text" aria-hidden="true"></i>Nhập nhanh</button></div>
+      <div class="qbox" id="qBox" hidden>
+        <textarea id="qText" class="input" maxlength="1500" aria-label="Tin nhắn có tên, số điện thoại, địa chỉ của khách" placeholder="Dán tin nhắn của khách vào đây. VD: Quỳnh 0396621523 Địa chỉ: 617, Lê Hồng Phong"></textarea>
+        <div class="qrow"><button type="button" class="btn btn-quiet" id="qClose">Đóng</button><button type="button" class="btn btn-primary" id="qGo">Điền thông tin</button></div>
+      </div>
+      <p class="qmsg" id="qMsg" role="status" hidden></p>
       <div class="g2">
         <div class="field ac"><label for="sdt">Số điện thoại</label><input id="sdt" class="input num" autocomplete="off" placeholder="Gõ SĐT hoặc tên để tìm" role="combobox" aria-autocomplete="list" aria-controls="cusList" aria-expanded="false"><div id="cusList" class="aclist" role="listbox" hidden></div></div>
         <div class="field"><label for="ten">Tên khách</label><input id="ten" class="input"></div>
@@ -1315,6 +1327,76 @@ function showCustomer(p, fromServer) {
   }
 }
 function hideSuggest() { show($('cusSuggest'), false); }
+
+/* ---------- NHẬP NHANH: dán tin nhắn khách -> điền SĐT, tên, địa chỉ ----------
+   Máy tự đọc trước và điền ngay, rồi AI (parseKhach ở Api.gs) đọc lại và sửa cho đúng.
+   AI lỗi hoặc chưa có khoá thì vẫn còn kết quả máy tự đọc. */
+const Q_PHONE = /(?:\+?84|0)(?:[\s.\-()]*\d){9}(?!\d)/;
+let Q_SEQ = 0;
+function readQuick(raw) {
+  const src = String(raw || '').normalize('NFC').trim(), m = src.match(Q_PHONE);
+  const clean = v => v.replace(/\s+/g, ' ').replace(/^[\s,;:.|\/\-]+|[\s,;:|\/\-]+$/g, '');
+  let t = m ? src.slice(0, m.index) + '\n' + src.slice(m.index + m[0].length) : src;
+  t = t.replace(/(^|[\s,;.\-])(?:số điện thoại|điện thoại|sđt|sdt|đt|phone)\s*[:\-]?(?=\s|$)/gi, '$1\n').replace(/(^|[\s,;.\-])(?:tên người nhận|người nhận|họ (?:và )?tên|tên(?: khách)?)\s*:/gi, '$1\n');
+  const a = t.match(/(^|[\s,;.\-])(?:địa chỉ(?: giao)?(?: hàng)?|đ\/c|đc|dc)\s*[:\-]?\s+/i);
+  const isName = v => v && !/\d/.test(v) && v.split(' ').length <= 5;
+  let ten = '', dc = '';
+  if (a) {   // có chữ "Địa chỉ": phần sau là địa chỉ, tên nằm phía trước hoặc ở dòng khác
+    const rest = t.slice(a.index + a[0].length).split('\n').map(clean).filter(Boolean);
+    ten = t.slice(0, a.index).split('\n').map(clean).filter(Boolean).find(isName) || '';
+    if (!ten && rest.length > 1 && isName(rest[rest.length - 1])) ten = rest.pop();
+    dc = rest.join(', ');
+  } else {
+    const parts = t.split('\n').map(clean).filter(Boolean);
+    let i = parts.findIndex(isName);
+    if (i < 0 && parts.length) {   // "An, 12 Lê Lợi, Q1" viết liền một dòng
+      const k = parts[0].indexOf(','), h = k > 0 ? clean(parts[0].slice(0, k)) : '';
+      if (isName(h)) { parts.splice(0, 1, h, clean(parts[0].slice(k + 1))); i = 0; }
+    }
+    if (i > -1) ten = parts.splice(i, 1)[0];
+    dc = parts.join(', ');
+  }
+  return { sdt: m ? normPhone(m[0]) : '', ten, dc };
+}
+function setCus(id, v) { const el = $(id); el.value = v; el.dataset.auto = ''; el.dispatchEvent(new Event('input', { bubbles: true })); if (id === 'sdt') closeAC(); }
+function qMsg(t) { $('qMsg').textContent = t || ''; show($('qMsg'), !!t); }
+function qOpen(on) { show($('qBox'), on); $('btnQuick').setAttribute('aria-expanded', String(on)); }
+function fillQuick(text) {
+  text = String(text || '').trim(); if (!text) return $('qText').focus();
+  const seq = ++Q_SEQ, g = readQuick(text);
+  // xoá thông tin khách trước đó để không lẫn địa chỉ người này sang người kia
+  ['ten', 'dc'].forEach(id => { $(id).value = ''; $(id).dataset.auto = ''; });
+  setCus('sdt', g.sdt); ['ten', 'dc'].forEach(id => { if (g[id]) setCus(id, g[id]); });
+  qOpen(false); qMsg('Đã điền, AI đang đọc lại…');
+  const done = why => {
+    const thieu = [['sdt', 'số điện thoại'], ['ten', 'tên'], ['dc', 'địa chỉ']].filter(([id]) => !$(id).value.trim()).map(x => x[1]);
+    qMsg((why ? why + '. ' : '') + (thieu.length ? 'Chưa thấy ' + thieu.join(', ') + ' trong tin nhắn.' : why ? 'Máy đã tự điền, bạn xem lại giúp.' : ''));
+    if (!why && !thieu.length) toast('Đã điền thông tin khách');
+  };
+  google.script.run.withSuccessHandler(r => {
+    if (seq !== Q_SEQ || $('sdt').value !== g.sdt) return seq === Q_SEQ && qMsg('');   // đã sang đơn khác hoặc bạn đã sửa SĐT
+    if (r && r.sdt && r.sdt !== g.sdt) setCus('sdt', r.sdt);
+    ['ten', 'dc'].forEach(id => {
+      const el = $(id); if (!r || r[id] == null || (el.value !== g[id] && !el.dataset.auto)) return;   // ô bạn vừa sửa tay thì giữ nguyên
+      if (el.dataset.auto && !r[id]) return;
+      if (el.value !== r[id]) setCus(id, r[id]);
+    });
+    if (normPhone($('sdt').value).length === 10) showCustomer(normPhone($('sdt').value), false);
+    done();
+  }).withFailureHandler(e => { if (seq === Q_SEQ) done(/khoá AI|AI /.test(e.message) ? e.message : 'Không gọi được AI'); }).parseKhach(text);
+}
+$('btnQuick').onclick = async () => {
+  if (!$('qBox').hidden) return qOpen(false);
+  let t = ''; qMsg('');
+  try { t = (await navigator.clipboard.readText() || '').trim().slice(0, 1500); } catch (e) {}   // máy không cho đọc: dán tay vào ô
+  if (Q_PHONE.test(t)) return fillQuick(t);
+  // không thấy SĐT thì chưa gửi đi đâu cả (có thể là mật khẩu, link...), để bạn xem rồi tự bấm Điền
+  $('qText').value = ''; qOpen(true); $('qText').focus();
+  if (t) qMsg('Đoạn vừa copy không có số điện thoại. Bạn dán tin nhắn khách vào ô trên.');
+};
+$('qText').addEventListener('paste', () => setTimeout(() => { if (Q_PHONE.test($('qText').value)) fillQuick($('qText').value); }, 0));
+$('qGo').onclick = () => fillQuick($('qText').value);
+$('qClose').onclick = () => { qOpen(false); qMsg(''); };
 ['ten', 'dc', 'kenh'].forEach(id => $(id).addEventListener('input', () => $(id).dataset.auto = ''));
 
 /* ---------- NHÁP (chỉ khi chạy dạng app) ----------
@@ -1365,6 +1447,7 @@ $('btnClear').onclick = () => {
 };
 function resetForm() {
   CART = [];
+  Q_SEQ++; qOpen(false); qMsg(''); $('qText').value = '';
   ['sdt', 'ten', 'dc', 'note', 'hen'].forEach(id => { $(id).value = ''; $(id).dataset.auto = ''; });
   $('kenh').value = ''; $('giam').value = '0'; $('ship').value = '0'; $('coc').value = '0'; $('diem').value = '0'; setCocMode('req');
   show($('cusTag'), false); hideSuggest(); LOOKUP_SEQ++;

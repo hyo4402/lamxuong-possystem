@@ -78,6 +78,7 @@ Thứ tự tính tiền trong `createOrder`: tạm tính → combo → giảm th
 - Mọi lệnh API đều kiểm tra PIN: `guard_(pin)` cho nhân viên, `guardOwner_` cho dashboard. Nhập sai 10 lần trong 10 phút thì API bị khoá 10 phút (`apiGate_`, `apiFail_`).
 - `getImageData` qua API chỉ trả ảnh có trong SanPham hoặc logo.
 - PIN và các khoá **không nằm trong code**. Khoá ở Sheet `CauHinh` hoặc Script Properties.
+- **Nhập nhanh** (`index.html` → `parseKhach_` trong `Api.gs`): máy tự tách trước (`readQuick`), rồi AI của deploy.com đọc lại. Khoá ở Script Properties `DEPLOY_API_KEY`, **không commit**. Chưa có khoá hoặc AI lỗi thì vẫn dùng kết quả máy tự tách. `Popup.html` chưa có tính năng này.
 
 ## Đồng bộ Popup → index
 
@@ -92,7 +93,7 @@ Hai file đang **lệch nhau một chút**. Khi sửa tính năng dùng chung th
 ## Triển khai
 
 - **GitHub Pages:** push lên `main` là có hiệu lực sau khoảng 1–2 phút. Repo: `hyo4402/lamxuong-possystem`.
-- **Apps Script:** dán code vào trình chỉnh sửa (hoặc dùng `clasp push` với Script ID ở trên), rồi vào **Triển khai → Quản lý tùy chọn triển khai → ✏️ → Phiên bản mới → Triển khai**. Hiện đang là phiên bản 27.
+- **Apps Script:** dán code vào trình chỉnh sửa (hoặc dùng `clasp push` với Script ID ở trên), rồi vào **Triển khai → Quản lý tùy chọn triển khai → ✏️ → Phiên bản mới → Triển khai**. Hiện đang là phiên bản 28.
 - Kiểm tra API trực tiếp từ trình duyệt bằng lệnh sau (cần PIN):
   `fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({fn,args,pin})})`
 
