@@ -30,8 +30,8 @@ SePay (biến động số dư VietinBank) → n8n (integrations/n8n) → Api.gs
 | `don.html` | Màn Đơn hàng trong app: lọc theo ngày đặt / hẹn giao / trạng thái, bấm vào đơn xem chi tiết, đổi trạng thái bằng một chạm, "Sửa đơn" để sửa món, tiền, ngày hẹn, ghi chú, khách. Gọi `getOrders`, `updateOrder` |
 | `baocao.html` | Dashboard chủ shop trên GitHub, dùng PIN `ma_pin_chu` |
 | `bridge.js`, `config.js` | Cầu nối gọi API và link API |
-| `app.js`, `app.css`, `sw.js`, `manifest.webmanifest`, `icons/` | App màn hình chính (PWA): thanh tab, mở khi mạng yếu. Chỉ hiện khi mở từ icon. Thêm file giao diện mới thì thêm vào `SHELL` và tăng `CACHE` trong `sw.js` |
-| `apps-script/*.gs, *.html` | Mã nguồn Apps Script. Khớp bản đang chạy (phiên bản 24, 11:24 ngày 26/12/2026) |
+| `app.js`, `app.css`, `sw.js`, `manifest.webmanifest`, `icons/` | App màn hình chính (PWA): thanh tab, mở khi mạng yếu. Chỉ hiện khi mở từ icon. `app.js` còn có `LXQ`: hàng chờ sửa đơn (localStorage `sync_q`), màn hình đổi ngay rồi gửi `updateOrder` ngầm, tự gửi lại khi mất mạng / chuyển trang, báo qua sự kiện `lx-sync`. Thêm file giao diện mới thì thêm vào `SHELL` và tăng `CACHE` trong `sw.js` |
+| `apps-script/*.gs, *.html` | Mã nguồn Apps Script. Bản đang chạy là phiên bản 24; `Code.gs` ở đây mới hơn (đọc tab 1 lượt gọi, ảnh bill tải song song), **chưa triển khai** |
 | `integrations/n8n/sepay-to-sheet.json` | Workflow v3: Webhook → HTTP gọi Apps Script → trả `{success:true}`. `<SEPAY_KEY>` và `<WEBHOOK_PATH>` là chỗ trống, điền trong n8n, không commit |
 | `integrations/chrome-extension/` | Extension MV3 (side panel + menu chuột phải) |
 
@@ -109,5 +109,6 @@ Hai file đang **lệch nhau một chút**. Khi sửa tính năng dùng chung th
 
 - Giao diện tiếng Việt, văn ngắn. Màu chủ đạo `--accent: #2f5d50`, font Be Vietnam Pro.
 - Nguồn lực mỏng, chỉ một người bảo trì, nên ưu tiên giải pháp đơn giản, không thêm dịch vụ trả phí.
+- Tốc độ: mỗi lượt gọi Sheet mất 0,1–0,3 giây bất kể ít hay nhiều dòng, nên giảm **số lượt gọi** (đọc cả tab bằng `getDataRange`), đừng đọc tab không cần.
 - Không đổi tên tiêu đề cột hoặc tên tab đang có, vì Sheet đang có dữ liệu thật.
 - Trước khi sửa logic tính tiền hoặc ngày tháng, chạy thử bằng một hàm `zz…` tạm trong Apps Script, xong thì xoá hàm đó.

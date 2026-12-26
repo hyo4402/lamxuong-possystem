@@ -1,7 +1,7 @@
 /* Giao diện: trả ngay bản đã lưu, đồng thời tải bản mới ngầm cho lần mở sau.
    Sửa bất kỳ file giao diện nào thì TĂNG SỐ ở CACHE để mọi máy nhận trọn bộ mới cùng lúc.
    Dữ liệu đơn hàng (Apps Script) KHÔNG đi qua đây. */
-const CACHE = 'lx-v6', IMGS = 'lx-img';
+const CACHE = 'lx-v7', IMGS = 'lx-img';
 const SHELL = ['./', 'lich.html', 'don.html', 'baocao.html', 'config.js', 'bridge.js', 'app.js', 'app.css', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png'];
 const LIBS = /^https:\/\/(unpkg\.com|cdn\.jsdelivr\.net|cdnjs\.cloudflare\.com|fonts\.googleapis\.com|fonts\.gstatic\.com)\//;
 const DRIVE = /^https:\/\/(?:drive\.google\.com\/thumbnail\?(?:.*&)?id=|lh3\.googleusercontent\.com\/d\/)([-\w]{20,})/;

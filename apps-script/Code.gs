@@ -459,9 +459,7 @@ function spName_(t, r) {
 function table_(ss, key) {
   const sh = ss.getSheetByName(TAB[key]);
   if (!sh) throw new Error('Thiếu tab "' + TAB[key] + '". Chạy menu 🧾 Đơn hàng > Thiết lập.');
-  const lastCol = Math.max(sh.getLastColumn(), 1);
-  const lastRow = sh.getLastRow();
-  const values = lastRow ? sh.getRange(1, 1, lastRow, lastCol).getValues() : [[]];
+  const values = sh.getDataRange().getValues();   // 1 lượt gọi thay vì 3: mỗi lượt gọi Sheet mất 0,1-0,3 giây
   const headers = values[0].map(function (h) { return String(h).trim(); });
   const col = {};
   headers.forEach(function (h, i) { if (h && col[h] === undefined) col[h] = i; });
@@ -545,8 +543,8 @@ function config_(ss) {
   if (CFG_MEMO_) return CFG_MEMO_;
   const sh = ss.getSheetByName(TAB.CH);
   const c = {};
-  if (!sh || sh.getLastRow() < 2) return c;
-  sh.getRange(2, 1, sh.getLastRow() - 1, 2).getValues().forEach(function (r) {
+  if (!sh) return c;
+  sh.getDataRange().getValues().slice(1).forEach(function (r) {
     const k = String(r[0]).trim();
     if (k) c[k] = r[1];
   });
@@ -601,12 +599,36 @@ function imgInfo_(v) {
   };
 }
 
+const imgKey_ = function (ref) { return 'img2_' + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, ref)); };
+let IMG_MEMO_ = {};
+/** Tải sẵn nhiều ảnh cùng lúc (logo + món trên bill). Ảnh nào hỏng thì getImageData tự thử lại từng cách. */
+function warmImages_(refs) {
+  const cache = CacheService.getScriptCache(), keys = {};
+  refs.forEach(function (r) { if (r) keys[imgKey_(r)] = r; });
+  const all = Object.keys(keys), hit = all.length ? cache.getAll(all) : {};
+  Object.keys(hit).forEach(function (k) { IMG_MEMO_[k] = hit[k]; });
+  const need = all.filter(function (k) { return !hit[k] && !/^https?:/.test(keys[k]); });
+  if (need.length < 2) return;
+  try {
+    const auth = { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() };
+    UrlFetchApp.fetchAll(need.map(function (k) {
+      return { url: 'https://drive.google.com/thumbnail?sz=w240&id=' + keys[k], headers: auth, muteHttpExceptions: true, followRedirects: true };
+    })).forEach(function (res, i) {
+      const type = String(res.getHeaders()['Content-Type'] || res.getHeaders()['content-type'] || '');
+      if (res.getResponseCode() !== 200 || !/^image\//.test(type)) return;
+      const b = res.getBlob(), d = 'data:' + (b.getContentType() || 'image/jpeg') + ';base64,' + Utilities.base64Encode(b.getBytes());
+      IMG_MEMO_[need[i]] = d;
+      if (d.length < 95000) { try { cache.put(need[i], d, 21600); } catch (e) {} }
+    });
+  } catch (e) {}
+}
+
 /** Trả ảnh dạng base64 (dùng cho bill & khi link thumbnail không hiển thị được) */
 function getImageData(ref) {
   if (!ref) return '';
   const cache = CacheService.getScriptCache();
-  const key = 'img2_' + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, ref));
-  const hit = cache.get(key);
+  const key = imgKey_(ref);
+  const hit = IMG_MEMO_[key] || cache.get(key);
   if (hit) return hit;
 
   // Lấy ảnh NHỎ (khoảng 200px) thay vì file gốc: ảnh chụp điện thoại thường 2-5MB nên trước đây bị bỏ qua
@@ -920,6 +942,7 @@ function getBill_(orderId) {
 
 function decorateBill_(o, cfg) {
   o.shop = shopInfo_(cfg);
+  warmImages_([cfg.logo ? imgRef_(cfg.logo) : ''].concat(o.shop.hien_anh ? o.items.map(function (l) { return l.ref; }) : []));
   o.logo = cfg.logo ? getImageData(imgRef_(cfg.logo)) : '';
   o.items.forEach(function (l) {
     l.img = (o.shop.hien_anh && l.ref) ? getImageData(l.ref) : '';
@@ -1086,7 +1109,8 @@ const HOAN_KHO = 'Đã hoàn kho';   // TRUE = đơn hủy trong app, hàng đã
  *   st, hen ('yyyy-mm-dd' | ''), note, ten, sdt, dc, kenh, tt, ship, giam (giảm tay), coc + cocCu, items: [{s, n, q, p, g}]
  * - Đổi món: tính lại combo, giảm hạng (giữ hạng lúc đặt), giữ số điểm đã dùng, chỉnh tồn kho theo phần chênh.
  * - Hủy đơn: cộng hàng lại kho. Mở lại đơn đã hủy: trừ kho lần nữa.
- * Gửi lại cùng nội dung (mạng rớt) vẫn ra cùng kết quả. Trả về đơn sau khi sửa, dạng như getOrders.
+ * Gửi lại cùng nội dung (mạng rớt) vẫn ra cùng kết quả. Trả về đơn sau khi sửa, dạng như getOrders;
+ * items = null nghĩa là món không đổi (không đọc ChiTietDon cho nhanh).
  */
 function updateOrder(ma, p, pin) {
   guard_(pin);
@@ -1100,7 +1124,10 @@ function updateOrder(ma, p, pin) {
     let ri = -1;
     for (let i = dh.rows.length - 1; i >= 0 && ri < 0; i--) if (String(dh.rows[i][c['Mã đơn']]).trim() === ma) ri = i;
     if (!ma || ri < 0) throw new Error('Không tìm thấy đơn ' + ma);
-    const r = dh.rows[ri], old = r.slice(), ct = table_(ss, 'CT'), ctAll = ctLines_(ct, ma);
+    const r = dh.rows[ri], old = r.slice(), HUY = 'Đã hủy';
+    const stCu = String(old[c['Trạng thái']]).trim(), daHoan = c[HOAN_KHO] !== undefined && isTrue_(old[c[HOAN_KHO]]);
+    const doiMon = has('items'), doiKho = doiMon || (has('st') && p.st !== stCu && (p.st === HUY || stCu === HUY || daHoan));
+    const ct = doiKho ? table_(ss, 'CT') : null, ctAll = ct ? ctLines_(ct, ma) : [];
     const cu = orderView_(dh, old, ctAll), chg = {};
     const set = function (h, v) { if (c[h] !== undefined) { r[c[h]] = v; chg[h] = v; } };
     const num = function (h) { return c[h] === undefined ? 0 : Number(old[c[h]]) || 0; };
@@ -1126,7 +1153,6 @@ function updateOrder(ma, p, pin) {
     }
 
     // ---- Món
-    const doiMon = has('items'), doiKho = doiMon || st !== cu.st;
     const sp = doiKho ? table_(ss, 'SP') : null, sc = sp && sp.col, idx = {};
     if (sp) sp.rows.forEach(function (x, i) { const k = String(x[sc['SKU']]).trim(); if (k) idx[k] = i; });
     let lines = cu.items;
@@ -1180,7 +1206,7 @@ function updateOrder(ma, p, pin) {
 
     // ---- Kho: phần đang giữ trước và sau khi sửa
     if (doiKho && isTrue_(cfg.tru_ton_kho)) {
-      const daHoan = c[HOAN_KHO] !== undefined && isTrue_(old[c[HOAN_KHO]]), huy = st === 'Đã hủy', lech = {};
+      const huy = st === HUY, lech = {};
       if (!daHoan) cu.items.forEach(function (l) { lech[l.s] = (lech[l.s] || 0) + l.q; });
       if (!huy) lines.forEach(function (l) { lech[l.s] = (lech[l.s] || 0) - l.q; });
       Object.keys(lech).forEach(function (k) {
@@ -1217,7 +1243,9 @@ function updateOrder(ma, p, pin) {
       }
       SpreadsheetApp.flush();
     }
-    return orderView_(dh, r, lines.map(function (l) { return { s: l.s, n: l.n, q: l.q, p: l.p, a: l.a, g: l.g, t: 0 }; }));
+    const kq = orderView_(dh, r, lines.map(function (l) { return { s: l.s, n: l.n, q: l.q, p: l.p, a: l.a, g: l.g, t: 0 }; }));
+    if (!ct) kq.items = null;
+    return kq;
   } finally { lock.releaseLock(); }
 }
 

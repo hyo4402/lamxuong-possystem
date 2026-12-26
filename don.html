@@ -38,6 +38,7 @@
   .tabs button { flex: none; height: 46px; color: var(--muted); font-weight: 500; border-bottom: 3px solid transparent; }
   .tabs button i { font-style: normal; font-size: 13px; margin-left: 3px; opacity: .8; }
   .tabs button.on { color: var(--text); font-weight: 700; border-color: var(--accent); }
+  .syn { margin: 10px 20px 0; font-size: 13.5px; color: var(--muted); }
   .old { margin: 12px 20px 0; font-size: 13.5px; color: var(--late); }
 
   /* Danh sách theo ngày */
@@ -165,6 +166,7 @@
   <div class="top"><h1>Đơn hàng</h1><button class="ico" id="reload" type="button" aria-label="Tải lại"><svg viewBox="0 0 24 24"><path d="M20 11.5a8 8 0 1 0-2.4 6"/><path d="M20.5 5v6.5H14"/></svg></button></div>
   <button class="when" id="when" type="button" aria-haspopup="dialog"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 2.8V7M16 2.8V7"/></svg><span id="whenT"></span><svg class="cv" viewBox="0 0 16 16"><path d="M3 6l5 5 5-5"/></svg></button>
   <div class="head"><div class="tabs" id="tabs" role="group" aria-label="Trạng thái"></div></div>
+  <p class="syn" id="syn" role="status" hidden></p>
   <p class="old" id="old" role="status" hidden></p>
   <div id="list"><div class="empty">Đang tải đơn…</div></div>
 </main>
@@ -275,7 +277,6 @@ function hideSheet() { if (!OPEN) return; OPEN.hidden = true; OPEN = null; docum
 // Đang sửa dở mà đóng: hỏi lại một lần, đóng lần nữa mới bỏ
 function keepEdit() {
   if (!OPEN || OPEN.id !== 'oSheet' || !E) return false;
-  if ($('oBox').inert) return true;
   if (!dirty() || ARM === 'x') { E = null; ARM = 0; return false; }
   ARM = 'x'; $('eCancel').textContent = 'Bỏ hết?'; $('eErr').textContent = 'Có thay đổi chưa lưu. Đóng lần nữa để bỏ.'; $('eErr').hidden = false;
   return true;
@@ -338,7 +339,7 @@ function viewOrder() {
 function openOrder(o) { CUR = o; viewOrder(); openSheet('oSheet'); }
 
 /* ---------- Lưu thay đổi ---------- */
-let SEQ = 0, TOAST = 0, WAIT = 0;   // SEQ tăng mỗi lần sửa: danh sách tải về từ trước lúc sửa thì bỏ
+let SEQ = 0, TOAST = 0;   // SEQ tăng mỗi lần sửa: danh sách tải về từ trước lúc sửa thì bỏ
 function toast(msg, act, fn, err) {
   const t = $('toast'); t.className = err ? 'err' : ''; t.hidden = false;
   t.innerHTML = '<span></span>' + (act ? '<button type="button"></button>' : '');
@@ -349,7 +350,7 @@ function toast(msg, act, fn, err) {
 function putOrder(o) {   // thay đơn trong danh sách và trong dữ liệu lưu trên máy của các trang khác
   const i = ORDERS.findIndex(x => x.ma === o.ma); if (i < 0) return;
   ORDERS[i] = o; RAW = JSON.stringify(ORDERS);
-  if (CUR && CUR.ma === o.ma) CUR = o;
+  if (CUR && CUR.ma === o.ma && !E) CUR = o;   // đang sửa thì giữ mốc lúc bắt đầu, để so đúng ô nào mình đổi
   try {
     localStorage.setItem('orders_cache', '{"t":' + SAVED + ',"d":' + RAW + '}');
     const p = JSON.parse(localStorage.getItem('pos_cache') || 'null'); if (p) { p.stale = true; localStorage.setItem('pos_cache', JSON.stringify(p)); }
@@ -362,20 +363,27 @@ function putOrder(o) {   // thay đơn trong danh sách và trong dữ liệu l�
   } catch (e) {}
   render();
 }
-function send(ma, p, ok, fail) {
-  SEQ++; WAIT++;
-  google.script.run.withSuccessHandler(o => { WAIT--; SEQ++; ok(o); })
-    .withFailureHandler(e => { WAIT--; fail(/Lệnh không hỗ trợ/.test(e.message) ? 'Máy chủ chưa cập nhật bản có chức năng sửa đơn' : e.message); }).updateOrder(ma, p);
-}
-/* Trạng thái: chạm là đổi ngay trên màn hình, lưu ngầm, lưu hỏng thì trả lại như cũ */
+/* Mọi thay đổi hiện ngay trên màn hình rồi gửi ngầm qua LXQ (app.js). Máy chủ trả về thì thay bằng số chính thức */
+let AGAIN = false;
+const redraw = ma => { if (OPEN === $('oSheet') && CUR && CUR.ma === ma && !E) { const y = $('oBox').scrollTop; viewOrder(); $('oBox').scrollTop = y; } };
+function push(o, p) { SEQ++; putOrder(o); redraw(o.ma); LXQ.add(o.ma, p); showSync(); }
+function showSync(msg) { const n = LXQ.count(); $('syn').hidden = !n; $('syn').textContent = msg || 'Đang gửi lên Sheet…'; }
+window.addEventListener('lx-sync', e => {
+  const x = e.detail; SEQ++;
+  if (x.k === 'ok' && !LXQ.count(x.ma)) {
+    const was = ORDERS.find(o => o.ma === x.ma);
+    if (was) { putOrder({ ...x.order, items: x.order.items || was.items }); redraw(x.ma); }
+  }
+  if (x.k === 'err') { AGAIN = true; toast('Đơn ' + x.ma + ' chưa lưu được: ' + (/Lệnh không hỗ trợ/.test(x.msg) ? 'máy chủ chưa có chức năng sửa đơn' : x.msg), '', null, true); }
+  if (x.k === 'pin') askPin('Nhập lại PIN để gửi các thay đổi đang chờ');
+  showSync(x.k === 'wait' ? (x.msg === 'Mạng yếu' ? 'Mạng yếu, thay đổi đã giữ trên máy và sẽ tự gửi lại' : 'Máy chủ đang bận, sẽ tự gửi lại') : '');
+  if (AGAIN && !LXQ.count()) { AGAIN = false; load(); }
+});
 function setStatus(o, st, undo) {
   if (o.st === st) return;
-  if (WAIT) return toast('Đang lưu thay đổi trước, chờ một chút');
-  const was = o.st, redraw = () => { if (OPEN === $('oSheet') && CUR && CUR.ma === o.ma && !E) { const y = $('oBox').scrollTop; viewOrder(); $('oBox').scrollTop = y; } };
-  putOrder({ ...o, st }); redraw();
-  toast('Đang lưu…');
-  send(o.ma, { st }, n => { putOrder(n); redraw(); toast('Đã chuyển sang ' + st, undo ? '' : 'Hoàn tác', () => setStatus(n, was, true)); },
-    m => { putOrder(o); redraw(); toast('Chưa đổi được: ' + m, '', null, true); });
+  const was = o.st;
+  push({ ...o, st }, { st });
+  toast('Đã chuyển sang ' + st, undo ? '' : 'Hoàn tác', () => setStatus(ORDERS.find(x => x.ma === o.ma) || o, was, true));
 }
 
 /* ---------- Sửa đơn ---------- */
@@ -462,20 +470,25 @@ function drawPick() {
   $('ePl').innerHTML = l.map(p => `<button type="button" data-sku="${esc(p.sku)}"><span>${esc(p.name)}<small>${p.track ? (p.stock > 0 ? 'Còn ' + p.stock : 'Hết hàng') : ''}</small></span><b>${money(p.price)}</b></button>`).join('') || '<p class="none">Không tìm thấy sản phẩm</p>';
 }
 function saveEdit() {
-  const p = changes(), o = CUR, err = m => { $('eErr').textContent = m; $('eErr').hidden = false; };
-  if (p.sdt && p.sdt.replace(/\D/g, '').replace(/^84(?=\d{9}$)/, '0').length !== 10) return err('Số điện thoại cần đủ 10 số');
-  if (WAIT) return err('Đang lưu thay đổi trước, chờ một chút');
-  const b = $('eSave'); b.dataset.busy = 1; b.disabled = true; b.textContent = 'Đang lưu…'; $('oBox').inert = true;
-  const end = () => { $('oBox').inert = false; delete b.dataset.busy; b.disabled = false; b.textContent = 'Lưu'; };
-  send(o.ma, p, n => { end(); putOrder(n); viewOrder(); $('oBox').scrollTop = 0; toast('Đã lưu đơn ' + n.ma); }, m => { end(); err('Chưa lưu được: ' + m); });
+  const p = changes(), o = CUR, c = calc(), err = m => { $('eErr').textContent = m; $('eErr').hidden = false; };
+  if (p.sdt) { p.sdt = p.sdt.replace(/\D/g, '').replace(/^84(?=\d{9}$)/, '0'); if (p.sdt.length !== 10) return err('Số điện thoại cần đủ 10 số'); }
+  if (p.sdt !== undefined && o.pd > 0) return err('Đơn này đã trừ điểm của khách cũ nên không đổi SĐT được');
+  const n = { ...(ORDERS.find(x => x.ma === o.ma) || o) };   // lấy trạng thái mới nhất, chỉ đè các ô vừa sửa
+  ['ten', 'sdt', 'dc', 'note', 'hen', 'kenh', 'tt'].forEach(k => { if (p[k] !== undefined) n[k] = p[k]; });
+  if (p.items || p.ship !== undefined || p.giam !== undefined || p.coc !== undefined) {
+    Object.assign(n, { km: c.km, hg: c.hg, pd: c.pd, giam: c.km + c.hg + c.pd + E.giam, ship: E.ship, tong: c.tong, coc: E.coc, conlai: Math.max(0, c.tong - E.coc) });
+    n.ttt = c.tong > 0 && E.coc >= c.tong ? 'Đã thanh toán' : E.coc > 0 ? 'Đã cọc' : 'Chưa thanh toán';
+    if (p.items) { n.tam = c.tam; n.items = E.items.map(i => ({ ...i, a: i.q * i.p })); }
+  }
+  E = null; push(n, p); $('oBox').scrollTop = 0; toast('Đã sửa đơn');
 }
 $('oBox').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.st) {
-    if (b.dataset.st === 'Đã hủy' && CUR.st !== 'Đã hủy' && ARM !== CUR.ma) { ARM = CUR.ma; b.textContent = 'Chạm lần nữa để hủy'; setTimeout(() => { if (ARM === CUR.ma && b.isConnected && !E) { ARM = 0; b.textContent = 'Đã hủy'; } }, 3500); return; }
+    if (b.dataset.st === 'Đã hủy' && CUR.st !== 'Đã hủy' && ARM !== CUR.ma) { ARM = CUR.ma; b.textContent = 'Chạm lần nữa để hủy'; setTimeout(() => { if (CUR && ARM === CUR.ma && b.isConnected && !E) { ARM = 0; b.textContent = 'Đã hủy'; } }, 3500); return; }
     ARM = 0; return setStatus(CUR, b.dataset.st);
   }
-  if (b.id === 'edit') { ARM = 0; if (CUR.km === undefined) { load(); return toast('Đang tải bản mới nhất của đơn, thử lại sau vài giây'); } if (WAIT) return toast('Đang lưu thay đổi trước, chờ một chút'); return needPos(() => { if (OPEN === $('oSheet') && !E) editOrder(); }); }
+  if (b.id === 'edit') { ARM = 0; if (CUR.km === undefined) { load(); return toast('Đang tải bản mới nhất của đơn, thử lại sau vài giây'); } return needPos(() => { if (OPEN === $('oSheet') && !E) editOrder(); }); }
   if (!E) return;
   if (b.id === 'eCancel') { if (dirty() && ARM !== 'x') { ARM = 'x'; b.textContent = 'Bỏ hết?'; return; } ARM = 0; viewOrder(); $('oBox').scrollTop = 0; return; }
   if (b.id === 'eSave') return saveEdit();
@@ -510,8 +523,10 @@ function load() {
   LOADING = true; $('reload').classList.add('spin');
   const end = () => { LOADING = false; $('reload').classList.remove('spin'); }, seq = SEQ;
   google.script.run.withSuccessHandler(d => {
-    end(); $('old').hidden = true;
-    if (seq !== SEQ || WAIT) { if (!WAIT) load(); return; }   // vừa sửa đơn trong lúc tải: danh sách này đã cũ $('pinBox').hidden = true;
+    end(); $('old').hidden = true; $('pinBox').hidden = true;
+    try { localStorage.setItem('pos_pin', PIN); } catch (e) {}
+    LXQ.pump();   // vừa nhập lại PIN thì gửi tiếp các thay đổi đang chờ
+    if (HAS && (seq !== SEQ || LXQ.count())) { if (!LXQ.count()) load(); else AGAIN = true; return; }   // vừa sửa đơn trong lúc tải: danh sách này đã cũ
     const raw = JSON.stringify(d || []), same = HAS && raw === RAW;
     ORDERS = d || []; RAW = raw; HAS = true; SAVED = Date.now();
     try { localStorage.setItem('pos_pin', PIN); localStorage.setItem('orders_cache', '{"t":' + SAVED + ',"d":' + raw + '}'); } catch (e) {}
@@ -532,7 +547,7 @@ if (PIN) try {
   const c = JSON.parse(localStorage.getItem('orders_cache') || 'null');
   if (c && Array.isArray(c.d)) { ORDERS = c.d; RAW = JSON.stringify(c.d); SAVED = c.t; HAS = true; }
 } catch (e) {}
-render(); load();
+render(); load(); showSync();
 </script>
 </body>
 </html>

@@ -431,6 +431,7 @@ function load() {
   const end = () => { LOADING = false; $('reload').classList.remove('spin'); };
   google.script.run.withSuccessHandler(d => {
     end(); $('old').hidden = true;
+    if (HAS && window.LXQ && LXQ.count()) return;   // còn thay đổi đang gửi: bản này chưa có, gửi xong sẽ tải lại
     const raw = JSON.stringify(d || []), same = HAS && raw === RAW;
     try { localStorage.setItem('sched_cache', '{"t":' + Date.now() + ',"d":' + raw + '}'); } catch (e) {}
     RAW = raw; HAS = true; SAVED = Date.now(); ORDERS = d || []; $('load').hidden = true; $('pinBox').hidden = true; try { localStorage.setItem('pos_pin', PIN); } catch (e) {}
@@ -477,6 +478,7 @@ document.addEventListener('visibilitychange', () => {
   if (PIN && Date.now() - HID > 120000) load();
 });
 window.addEventListener('resize', () => ORDERS.length && render());
+window.addEventListener('lx-sync', e => { if ((e.detail.k === 'ok' || e.detail.k === 'err') && !LXQ.count()) load(); });
 fromCache();
 load();
 </script>

@@ -20,6 +20,48 @@
     nav.addEventListener('click', function (e) { const a = e.target.closest('a'); if (a && a.classList.contains('on')) { e.preventDefault(); window.scrollTo({ top: 0, behavior: 'smooth' }); } });
     document.body.appendChild(nav);
   }
+  /* Hàng chờ sửa đơn: màn hình đổi ngay, thay đổi được ghi lên máy rồi gửi ngầm từng cái một.
+     Chuyển tab, tắt app hay mất mạng thì lần mở sau gửi tiếp (updateOrder gửi lại nhiều lần vẫn ra cùng kết quả).
+     Trang nghe sự kiện 'lx-sync': detail.k = ok | err | wait | pin */
+  window.LXQ = (function () {
+    const KEY = 'sync_q', read = function () { try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) { return []; } };
+    const write = function (q) { try { localStorage.setItem(KEY, JSON.stringify(q)); } catch (e) {} };
+    const tell = function (d) { window.dispatchEvent(new CustomEvent('lx-sync', { detail: d })); };
+    let busy = '', timer = 0, tries = 0;
+    function pump() {
+      clearTimeout(timer);
+      const op = read()[0]; let pin = '';
+      try { pin = localStorage.getItem('pos_pin') || ''; } catch (e) {}
+      if (busy || !op) return;
+      if (!pin) return tell({ k: 'pin' });
+      busy = op.id;
+      const again = function (ms, msg) { busy = ''; tries++; tell({ k: 'wait', ma: op.ma, msg: msg }); timer = setTimeout(pump, ms); };
+      const finish = function (d) { busy = ''; tries = 0; write(read().filter(function (x) { return x.id !== op.id; })); d.ma = op.ma; tell(d); pump(); };
+      const ctl = new AbortController(), t = setTimeout(function () { ctl.abort(); }, 45000);
+      fetch(window.API_URL, { method: 'POST', redirect: 'follow', keepalive: true, signal: ctl.signal, headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: 'updateOrder', args: [op.ma, op.p], pin: pin }) })
+        .then(function (r) { return r.json(); }).then(function (j) {
+          clearTimeout(t);
+          if (j.ok) return finish({ k: 'ok', order: j.data });
+          const m = j.error || 'Lỗi không xác định';
+          if (/Đang có đơn khác/.test(m)) return again(3000, m);
+          if (/Tạm khoá/.test(m)) return again(60000, m);
+          if (/Sai mã PIN/.test(m)) { busy = ''; return tell({ k: 'pin' }); }
+          finish({ k: 'err', msg: m });
+        }, function () { clearTimeout(t); again(Math.min(30000, 3000 * (tries + 1)), 'Mạng yếu'); });
+    }
+    window.addEventListener('online', pump);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) pump(); });
+    window.addEventListener('DOMContentLoaded', function () { setTimeout(pump, 0); });
+    return {
+      pump: pump, count: function (ma) { return read().filter(function (x) { return !ma || x.ma === ma; }).length; },
+      add: function (ma, p) {
+        const q = read(), last = q.filter(function (x) { return x.ma === ma; }).pop();
+        if (last && last.id !== busy) { const cu = last.p.cocCu; Object.assign(last.p, p); if (cu !== undefined) last.p.cocCu = cu; }   // chưa gửi thì gộp chung
+        else q.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), ma: ma, p: p });
+        write(q); pump();
+      }
+    };
+  })();
   // Tải ngầm lịch giao khi đang ở trang Tạo đơn, để bấm sang là có sẵn
   if (standalone && window.__LX_PREFETCH !== false && /(^|\/)(index\.html)?$/.test(location.pathname)) {
     const warm = function () {
