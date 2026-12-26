@@ -27,7 +27,7 @@ SePay (biến động số dư VietinBank) → n8n (integrations/n8n) → Api.gs
 |---|---|
 | `index.html` | Trang tạo đơn trên GitHub. Sinh ra từ `apps-script/Popup.html` (xem "Đồng bộ Popup → index") |
 | `lich.html` | Lịch giao hàng trên GitHub, xem được trên điện thoại |
-| `don.html` | Màn Đơn hàng trong app: lọc theo ngày đặt / hẹn giao / trạng thái, bấm vào đơn xem chi tiết, đổi trạng thái bằng một chạm, "Sửa đơn" để sửa món, tiền, ngày hẹn, ghi chú, khách. Gọi `getOrders`, `updateOrder` |
+| `don.html` | Màn Đơn hàng trong app: lọc theo ngày đặt / hẹn giao / trạng thái, bấm vào đơn xem chi tiết, đổi trạng thái bằng một chạm, "Sửa đơn" để sửa món, tiền, ngày hẹn, ghi chú, khách. có nút Xóa đơn (hỏi lại 1 lần). Gọi `getOrders`, `updateOrder`, `deleteOrder` |
 | `baocao.html` | Dashboard chủ shop trên GitHub, dùng PIN `ma_pin_chu` |
 | `bridge.js`, `config.js` | Cầu nối gọi API và link API |
 | `app.js`, `app.css`, `sw.js`, `manifest.webmanifest`, `icons/` | App màn hình chính (PWA): thanh tab, mở khi mạng yếu. Chỉ hiện khi mở từ icon. `app.js` còn có `LXQ`: hàng chờ sửa đơn (localStorage `sync_q`), màn hình đổi ngay rồi gửi `updateOrder` ngầm, tự gửi lại khi mất mạng / chuyển trang, báo qua sự kiện `lx-sync`. Thêm file giao diện mới thì thêm vào `SHELL` và tăng `CACHE` trong `sw.js` |
@@ -37,7 +37,7 @@ SePay (biến động số dư VietinBank) → n8n (integrations/n8n) → Api.gs
 
 ### Các file trong apps-script
 
-- `Code.gs`: hằng số, setup, mở Sheet, nghiệp vụ tạo đơn `createOrder`, bill, loyalty, combo, `getSchedule`, `getOrders`, `updateOrder` (sửa đơn: chỉ gửi ô cần đổi; đổi món thì tính lại combo / hạng / điểm, chỉnh kho theo phần chênh và cập nhật hồ sơ khách).
+- `Code.gs`: hằng số, setup, mở Sheet, nghiệp vụ tạo đơn `createOrder`, bill, loyalty, combo, `getSchedule`, `getOrders`, `updateOrder` (sửa đơn: chỉ gửi ô cần đổi; đổi món thì tính lại combo / hạng / điểm, chỉnh kho theo phần chênh và cập nhật hồ sơ khách), `deleteOrder` (xóa hẳn đơn ở `DonHang` + `ChiTietDon`, hoàn kho; mã lớn nhất đã xóa nhớ ở Script Property `MA_XOA` để không cấp lại).
 - `Api.gs`: `doPost`, bảng lệnh `API_FNS`, PIN và khoá chống dò sai, chống tạo trùng đơn qua `rid`, `sepayIn_`.
 - `Report.gs`: báo cáo kinh doanh và chân dung khách, ghi vào tab `BaoCao` / `_bc_data`.
 - `Dashboard.gs` + `Dashboardreport.html`: trang dashboard (`?page=baocao`, PIN chủ shop).

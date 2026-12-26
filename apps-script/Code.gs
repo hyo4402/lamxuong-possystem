@@ -943,6 +943,8 @@ function nextOrderId_(dh, now, ct) {
       if (s.indexOf(prefix) === 0) max = Math.max(max, Number(s.slice(prefix.length)) || 0);
     });
   });
+  const xoa = String(PropertiesService.getScriptProperties().getProperty('MA_XOA') || '');   // xem deleteOrder
+  if (xoa.indexOf(prefix) === 0) max = Math.max(max, Number(xoa.slice(prefix.length)) || 0);
   return prefix + ('000' + (max + 1)).slice(-3);
 }
 
@@ -1309,6 +1311,46 @@ function updateOrder(ma, p, pin) {
   } finally { lock.releaseLock(); }
 }
 
+/**
+ * Xoá hẳn đơn: dòng ở DonHang và các món ở ChiTietDon. Cộng hàng lại kho (trừ khi đơn hủy đã hoàn kho), tính lại khách.
+ * Không còn đơn thì coi như đã xoá (gửi lại khi mạng rớt vẫn ổn). Sổ ThanhToan giữ nguyên vì là tiền thật đã nhận.
+ */
+function deleteOrder(ma, pin) {
+  guard_(pin);
+  ma = String(ma || '').trim();
+  if (!/^DH\d{6}-\d{3,}$/.test(ma)) throw new Error('Mã đơn không hợp lệ');
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) throw new Error('Đang có đơn khác được lưu, thử lại sau vài giây');
+  try {
+    const ss = ss_(), cfg = config_(ss);
+    preload_(ss, ['DH', 'CT', 'SP', 'KH', 'HT']);
+    const dh = table_(ss, 'DH'), c = dh.col, ct = table_(ss, 'CT'), sp = table_(ss, 'SP'), sc = sp.col, kh = table_(ss, 'KH'), hangs = tiers_(ss);
+    let ri = -1;
+    for (let i = dh.rows.length - 1; i >= 0 && ri < 0; i--) if (String(dh.rows[i][c['Mã đơn']]).trim() === ma) ri = i;
+    if (ri < 0) return { ma: ma, xoa: true };
+    const r = dh.rows[ri], ctAll = ctLines_(ct, ma), cu = orderView_(dh, r, ctAll);
+
+    // Nhớ mã lớn nhất đã xoá: số này không cấp lại, khách cầm QR cũ chuyển tiền sẽ không rơi vào đơn khác
+    const props = PropertiesService.getScriptProperties();
+    if (ma > String(props.getProperty('MA_XOA') || '')) props.setProperty('MA_XOA', ma);
+
+    if (isTrue_(cfg.tru_ton_kho) && !(c[HOAN_KHO] !== undefined && isTrue_(r[c[HOAN_KHO]]))) {
+      const tra = {};
+      cu.items.forEach(function (l) { tra[l.s] = (tra[l.s] || 0) + l.q; });
+      sp.rows.forEach(function (x, i) {
+        const k = String(x[sc['SKU']]).trim(), t = x[sc['Tồn kho']];
+        if (k && tra[k] && String(t).trim() !== '' && isFinite(Number(t))) sp.sh.getRange(i + 2, sc['Tồn kho'] + 1).setValue(Number(t) + tra[k]);
+      });
+    }
+    dh.rows.splice(ri, 1);
+    if (cu.sdt) syncCustomer_(kh, hangs, dh, cu.sdt, null, cu);
+    ctAll.slice().reverse().forEach(function (l) { ct.sh.deleteRow(l.i + 2); });   // từ dưới lên để không lệch dòng
+    dh.sh.deleteRow(ri + 2);
+    SpreadsheetApp.flush();
+    return { ma: ma, xoa: true };
+  } finally { lock.releaseLock(); }
+}
+
 // Thêm cột tuỳ chọn vào cuối tab nếu Sheet chưa có
 function optCol_(t, h) {
   if (t.col[h] !== undefined) return;
@@ -1333,7 +1375,7 @@ function syncCustomer_(kh, hangs, dh, sdt, r, cu) {
   });
   const loy = loyaltyMap_(dh, new Date(), sdt)[sdt] || { s: 0, p: 0 };
   const v = { 'Số đơn': a.n, 'Tổng chi tiêu': a.s, 'Hạng': tierOf_(hangs, loy.s).name, 'Điểm': loy.p };
-  if (a.last) v['Đơn gần nhất'] = a.last;
+  v['Đơn gần nhất'] = a.last || '';
   const i = kh.rows.findIndex(function (x) { return normPhone_(x[k['SĐT']]) === sdt; });
   const ten = r ? String(r[c['Tên KH']]).trim() : '', dc = r ? String(r[c['Địa chỉ giao']]).trim() : '';
   if (i < 0) {

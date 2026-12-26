@@ -117,6 +117,12 @@
 
   #oBox { padding-bottom: 0; } #oBox .go { padding-bottom: calc(16px + env(safe-area-inset-bottom)); }   /* nút dính sát đáy, không lộ nội dung bên dưới */
 
+  /* Xóa đơn */
+  .del { margin: 24px 0 8px; }
+  .dbtn { height: 44px; color: var(--late); font-weight: 600; }
+  .dask { padding: 16px; border-radius: 16px; background: #fbeceb; }
+  .dask p { margin: 6px 0 14px; } .dask .btn { background: #fff; } .dask .btn.red { background: var(--late); color: #fff; }
+
   /* Sửa đơn */
   textarea, select { font: inherit; color: inherit; }
   .sec { margin: 24px 0 8px; font-size: 16px; font-weight: 700; } .bh + .sec { margin-top: 4px; }
@@ -334,6 +340,7 @@ function viewOrder() {
       ${o.coc ? line('Đã trả', money(o.coc)) : ''}${o.st === 'Đã hủy' ? '' : line(o.conlai > 0 ? 'Còn thu' : 'Đã thu đủ', o.conlai > 0 ? money(o.conlai) : '', 'c')}
     </div>
     <dl>${info('Ghi chú', esc(o.note))}${info('Hẹn giao', o.hen ? dm(o.hen) : '')}${info('Giao đến', esc(o.dc))}${info('Thanh toán', esc(o.tt))}${info('Kênh', esc(o.kenh))}${info('Mã đơn', esc(o.ma))}${info('Ngày đặt', (dm(o.ngay) || 'Không rõ') + (o.gio ? ' lúc ' + esc(o.gio) : ''))}</dl>
+    <div class="del" id="delBox"><button type="button" class="dbtn" id="del">Xóa đơn này</button></div>
     <div class="go two">${o.sdt ? `<a class="btn" href="tel:${esc(o.sdt)}">Gọi khách</a>` : ''}<button type="button" class="btn pri" id="edit">Sửa đơn</button></div>`;
 }
 function openOrder(o) { CUR = o; viewOrder(); openSheet('oSheet'); }
@@ -366,15 +373,34 @@ function putOrder(o) {   // thay đơn trong danh sách và trong dữ liệu l�
 /* Mọi thay đổi hiện ngay trên màn hình rồi gửi ngầm qua LXQ (app.js). Máy chủ trả về thì thay bằng số chính thức */
 let AGAIN = false;
 const redraw = ma => { if (OPEN === $('oSheet') && CUR && CUR.ma === ma && !E) { const y = $('oBox').scrollTop; viewOrder(); $('oBox').scrollTop = y; } };
+function dropOrder(ma) {   // bỏ đơn khỏi danh sách và khỏi dữ liệu lưu trên máy của các trang khác
+  ORDERS = ORDERS.filter(o => o.ma !== ma); RAW = JSON.stringify(ORDERS);
+  try {
+    localStorage.setItem('orders_cache', '{"t":' + SAVED + ',"d":' + RAW + '}');
+    const p = JSON.parse(localStorage.getItem('pos_cache') || 'null'); if (p) { p.stale = true; localStorage.setItem('pos_cache', JSON.stringify(p)); }
+    const s = JSON.parse(localStorage.getItem('sched_cache') || 'null');
+    if (s && Array.isArray(s.d)) { s.d = s.d.filter(x => x.ma !== ma); s.stale = true; localStorage.setItem('sched_cache', JSON.stringify(s)); }
+  } catch (e) {}
+  render();
+}
+function askDelete() {
+  const o = CUR;
+  $('delBox').innerHTML = `<div class="dask" role="alertdialog" aria-labelledby="dT"><b id="dT">Xóa hẳn đơn ${esc(o.ma)}?</b><p>Đơn và các món sẽ bị xóa khỏi Google Sheet, không lấy lại được trong app.${o.coc > 0 ? ' <strong>Khách đã trả ' + money(o.coc) + ' cho đơn này.</strong>' : ''}</p>
+    <div class="f2"><button type="button" class="btn" id="delNo">Giữ lại</button><button type="button" class="btn red" id="delYes">Xóa hẳn</button></div></div>`;
+  $('delBox').scrollIntoView({ block: 'center' }); $('delNo').focus({ preventScroll: true });
+}
+function doDelete() {
+  const o = CUR; SEQ++; dropOrder(o.ma); LXQ.del(o.ma); showSync(); closeSheet(); CUR = null; toast('Đã xóa đơn ' + o.ma);
+}
 function push(o, p) { SEQ++; putOrder(o); redraw(o.ma); LXQ.add(o.ma, p); showSync(); }
 function showSync(msg) { const n = LXQ.count(); $('syn').hidden = !n; $('syn').textContent = msg || 'Đang gửi lên Sheet…'; }
 window.addEventListener('lx-sync', e => {
   const x = e.detail; SEQ++;
-  if (x.k === 'ok' && !LXQ.count(x.ma)) {
+  if (x.k === 'ok' && !x.order.xoa && !LXQ.count(x.ma)) {
     const was = ORDERS.find(o => o.ma === x.ma);
     if (was) { putOrder({ ...x.order, items: x.order.items || was.items }); redraw(x.ma); }
   }
-  if (x.k === 'err') { AGAIN = true; toast('Đơn ' + x.ma + ' chưa lưu được: ' + (/Lệnh không hỗ trợ/.test(x.msg) ? 'máy chủ chưa có chức năng sửa đơn' : x.msg), '', null, true); }
+  if (x.k === 'err') { AGAIN = true; toast('Đơn ' + x.ma + ' chưa lưu được: ' + (/Lệnh không hỗ trợ/.test(x.msg) ? 'máy chủ chưa có chức năng này' : x.msg), '', null, true); }
   if (x.k === 'pin') askPin('Nhập lại PIN để gửi các thay đổi đang chờ');
   showSync(x.k === 'wait' ? (x.msg === 'Mạng yếu' ? 'Mạng yếu, thay đổi đã giữ trên máy và sẽ tự gửi lại' : 'Máy chủ đang bận, sẽ tự gửi lại') : '');
   if (AGAIN && !LXQ.count()) { AGAIN = false; load(); }
@@ -499,6 +525,9 @@ $('oBox').addEventListener('click', e => {
     ARM = 0; return setStatus(CUR, b.dataset.st);
   }
   if (b.id === 'edit') { ARM = 0; if (CUR.km === undefined) { load(); return toast('Đang tải bản mới nhất của đơn, thử lại sau vài giây'); } return needPos(() => { if (OPEN === $('oSheet') && !E) editOrder(); }); }
+  if (b.id === 'del') return askDelete();
+  if (b.id === 'delNo') return viewOrder();
+  if (b.id === 'delYes') return doDelete();
   if (!E) return;
   if (b.id === 'eCancel') { if (dirty() && ARM !== 'x') { ARM = 'x'; b.textContent = 'Bỏ hết?'; return; } ARM = 0; viewOrder(); $('oBox').scrollTop = 0; return; }
   if (b.id === 'eSave') return saveEdit();

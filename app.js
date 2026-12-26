@@ -38,7 +38,7 @@
       const again = function (ms, msg) { busy = ''; tries++; tell({ k: 'wait', ma: op.ma, msg: msg }); timer = setTimeout(pump, ms); };
       const finish = function (d) { busy = ''; tries = 0; write(read().filter(function (x) { return x.id !== op.id; })); d.ma = op.ma; tell(d); pump(); };
       const ctl = new AbortController(), t = setTimeout(function () { ctl.abort(); }, 45000);
-      fetch(window.API_URL, { method: 'POST', redirect: 'follow', keepalive: true, signal: ctl.signal, headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: 'updateOrder', args: [op.ma, op.p], pin: pin }) })
+      fetch(window.API_URL, { method: 'POST', redirect: 'follow', keepalive: true, signal: ctl.signal, headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: op.fn || 'updateOrder', args: [op.ma, op.p], pin: pin }) })
         .then(function (r) { return r.json(); }).then(function (j) {
           clearTimeout(t);
           if (j.ok) return finish({ k: 'ok', order: j.data });
@@ -58,6 +58,11 @@
         const q = read(), last = q.filter(function (x) { return x.ma === ma; }).pop();
         if (last && last.id !== busy) { const cu = last.p.cocCu; Object.assign(last.p, p); if (cu !== undefined) last.p.cocCu = cu; }   // chưa gửi thì gộp chung
         else q.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), ma: ma, p: p });
+        write(q); pump();
+      },
+      del: function (ma) {   // xoá đơn: bỏ các sửa đổi chưa gửi của đơn đó
+        const q = read().filter(function (x) { return x.ma !== ma || x.id === busy; });
+        q.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), ma: ma, fn: 'deleteOrder' });
         write(q); pump();
       }
     };
