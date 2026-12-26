@@ -75,14 +75,19 @@
   .side-h p { margin: 2px 0 0; color: var(--muted); font-size: 12px; }
   .list { flex: 1; overflow: auto; padding: 10px 12px 16px; display: flex; flex-direction: column; gap: 8px; }
   .sec { font-size: 11px; font-weight: 700; color: var(--late); text-transform: uppercase; letter-spacing: .05em; margin: 4px 2px 0; }
-  .card { border: 1px solid var(--line); border-radius: 10px; padding: 10px 11px; display: grid; gap: 4px; border-left: 4px solid; }
+  .card { border: 1px solid var(--line); border-radius: 10px; padding: 10px 11px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; border-left: 4px solid; overflow-wrap: anywhere; }
   .card .r1 { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
   .card .name { font-weight: 600; }
   .card .ma { font-size: 11px; color: var(--muted); }
   .card .sp { color: #3d433f; font-size: 12px; white-space: pre-line; }
-  .card .meta { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 11.5px; color: var(--muted); }
-  .badge { font-size: 10.5px; font-weight: 600; padding: 1px 7px; border-radius: 999px; white-space: nowrap; }
-  .money { font-weight: 600; color: var(--text); }
+  .card .dc { font-size: 12px; color: var(--muted); }
+  .card .note { font-size: 12px; background: #f6f5f1; border-radius: 8px; padding: 6px 9px; white-space: pre-line; }
+  .card .sp a, .card .note a { color: var(--accent); font-weight: 600; }
+  .card .foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 4px; padding-top: 8px; border-top: 1px solid var(--line); }
+  .card .thu { font-size: 11.5px; color: var(--muted); min-width: 0; }
+  .card .thu b { display: block; font-size: 14px; color: var(--accent); }
+  .card .thu b.no { color: var(--late); }
+  .badge { flex: none; font-size: 10.5px; font-weight: 600; padding: 1px 7px; border-radius: 999px; white-space: nowrap; }
   .empty { color: var(--muted); text-align: center; padding: 40px 10px; }
   #load { position: fixed; inset: 0; display: grid; place-items: center; background: rgb(244 242 238 / .75); font-weight: 500; }
   #load[hidden] { display: none; }
@@ -99,7 +104,7 @@
   #reload.spin { animation: spin .9s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
   @media (prefers-reduced-motion: reduce) { #reload.spin { animation: none; opacity: .5; } }
-  .call { color: var(--accent); font-weight: 600; text-decoration: none; }
+  .call { flex: none; color: var(--accent); background: var(--accent-soft); font-size: 12px; font-weight: 600; text-decoration: none; white-space: nowrap; border-radius: 8px; padding: 6px 10px; }
 
   /* ---------- Điện thoại: lịch tháng / tuần, bấm ngày thì đơn hiện bên dưới ---------- */
   @media (max-width: 700px) {
@@ -158,11 +163,15 @@
     .list { overflow: visible; padding: 0 12px 20px; gap: 10px; }
     .list .card { background: var(--surface); border: 0; border-radius: 14px; padding: 14px; gap: 6px; }
     .list .card .name { font-size: 16px; }
-    .list .card .ma, .list .card .meta { font-size: 13px; }
+    .list .card .ma, .list .card .thu { font-size: 13px; }
+    .list .card .dc, .list .card .note { font-size: 14px; }
+    .list .card .note { padding: 9px 11px; }
+    .list .card .foot { margin-top: 6px; padding-top: 12px; }
+    .list .card .thu b { font-size: 17px; }
     .list .card .sp { font-size: 14.5px; color: var(--text); }
     .list .badge { font-size: 12px; padding: 3px 9px; }
     .list .empty { background: var(--surface); border-radius: 14px; padding: 28px 16px; }
-    .call { padding: 4px 0; }
+    .call { font-size: 14px; border-radius: 10px; padding: 11px 13px; }
   }
   /* Máy hẹp (iPhone SE đời đầu, chế độ phóng to màn hình) */
   @media (max-width: 380px) {
@@ -380,17 +389,21 @@ function stats() {
   $('stWeek').textContent = open.filter(o => o.hen >= TODAY && o.hen < wkK).length;
 }
 
+/* Link dài trong ghi chú rút gọn thành "Mở link ..." bấm được */
+function links(t) {
+  return String(t).split(/["“”]?(https?:\/\/[^\s"“”<>]+)["“”]?/).map((x, i) => i % 2 ? '<a href="' + esc(x) + '" target="_blank" rel="noopener">Mở link ' + esc(x.split('/')[2]) + '</a>' : esc(x)).join('');
+}
 function card(o) {
   const c = cls(o);
   return '<div class="card" style="border-left-color:' + colorOf(c) + '">' +
     '<div class="r1"><span class="name">' + esc(o.ten || '(không tên)') + '</span><span class="badge ' + c + '" style="border:0">' + esc(late(o) ? 'Quá hẹn · ' + o.st : o.st) + '</span></div>' +
     '<div class="ma">' + esc(o.ma) + (o.kenh ? ' · ' + esc(o.kenh) : '') + (late(o) ? ' · hẹn ' + o.hen.split('-').reverse().slice(0, 2).join('/') : '') + '</div>' +
-    (o.sp ? '<div class="sp">' + esc(o.sp) + '</div>' : '') +
-    '<div class="meta">' + (o.sdt ? '<a class="call" href="tel:' + esc(o.sdt) + '">Gọi ' + esc(o.sdt) + '</a>' : '') + (o.dc ? '<span>' + esc(o.dc) + '</span>' : '') + '</div>' +
-    '<div class="meta"><span>Tổng <span class="money">' + money(o.tong) + '</span></span>' +
-    (o.conlai > 0 ? '<span>Còn thu <span class="money" style="color:var(--late)">' + money(o.conlai) + '</span></span>' : '<span>Đã thu đủ</span>') +
-    (o.tt ? '<span>' + esc(o.tt) + '</span>' : '') + '</div>' +
-    (o.note ? '<div class="meta">Ghi chú: ' + esc(o.note) + '</div>' : '') + '</div>';
+    (o.sp ? '<div class="sp">' + links(o.sp) + '</div>' : '') +
+    (o.dc ? '<div class="dc">' + esc(o.dc) + '</div>' : '') +
+    (o.note ? '<div class="note">' + links(o.note) + '</div>' : '') +
+    '<div class="foot"><div class="thu">' + (o.conlai > 0 ? '<b class="no">Còn thu ' + money(o.conlai) + '</b>' : '<b>Đã thu đủ</b>') +
+    'Tổng ' + money(o.tong) + (o.tt ? ' · ' + esc(o.tt) : '') + '</div>' +
+    (o.sdt ? '<a class="call" href="tel:' + esc(o.sdt) + '">Gọi ' + esc(o.sdt) + '</a>' : '') + '</div></div>';
 }
 
 function side() {
