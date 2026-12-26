@@ -31,7 +31,7 @@ SePay (biến động số dư VietinBank) → n8n (integrations/n8n) → Api.gs
 | `baocao.html` | Dashboard chủ shop trên GitHub, dùng PIN `ma_pin_chu` |
 | `bridge.js`, `config.js` | Cầu nối gọi API và link API |
 | `app.js`, `app.css`, `sw.js`, `manifest.webmanifest`, `icons/` | App màn hình chính (PWA): thanh tab, mở khi mạng yếu. Chỉ hiện khi mở từ icon. `app.js` còn có `LXQ`: hàng chờ sửa đơn (localStorage `sync_q`), màn hình đổi ngay rồi gửi `updateOrder` ngầm, tự gửi lại khi mất mạng / chuyển trang, báo qua sự kiện `lx-sync`. Thêm file giao diện mới thì thêm vào `SHELL` và tăng `CACHE` trong `sw.js` |
-| `apps-script/*.gs, *.html` | Mã nguồn Apps Script. Khớp bản đang chạy (phiên bản 27, 13:02 ngày 26/12/2026) |
+| `apps-script/*.gs, *.html` | Mã nguồn Apps Script. Khớp bản đang chạy (phiên bản 28, 21:04 ngày 26/12/2026) |
 | `integrations/n8n/sepay-to-sheet.json` | Workflow v3: Webhook → HTTP gọi Apps Script → trả `{success:true}`. `<SEPAY_KEY>` và `<WEBHOOK_PATH>` là chỗ trống, điền trong n8n, không commit |
 | `integrations/chrome-extension/` | Extension MV3 (side panel + menu chuột phải) |
 
