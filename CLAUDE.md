@@ -54,7 +54,7 @@ Code luôn đọc cột **theo tên tiêu đề**, không theo vị trí (xem `t
 | `KhachHang` | Mã KH, Tên KH, SĐT, Địa chỉ, Kênh (kênh đầu tiên), Ngày tạo, Số đơn, Tổng chi tiêu (**không gồm ship**), Đơn gần nhất, Ghi chú, Hạng, Điểm |
 | `DonHang` | Mã đơn (`DHyyMMdd-NNN`), Ngày tạo, Mã KH, Tên KH, SĐT, Địa chỉ giao, Sản phẩm, Tạm tính, Giảm giá, Phí ship, Tổng, Đã cọc, Còn lại, Thanh toán, **Trạng thái**, **Ngày hẹn giao**, Ghi chú, Link bill, Kênh, Giảm KM, Khuyến mãi, Hạng, Giảm hạng, Điểm dùng, Giảm điểm, Điểm cộng, Cần cọc, **Trạng thái thanh toán**, Đã hoàn kho (TRUE = hủy trong app, hàng đã cộng lại kho; cột tự thêm ở lần hủy đầu tiên) |
 | `ChiTietDon` | Mã đơn, Ngày, SKU, Tên SP, SL, Đơn giá, Thành tiền, Ghi chú dòng |
-| `KhuyenMai` | Tên KM, Loại (`Combo (tự áp)`), Nhóm SP, Số lượng, Giá combo, Bật, Ghi chú |
+| `KhuyenMai` | Tên KM, Loại (`Combo (tự áp)`), Nhóm SP (gõ `A + B` = combo ghép nhóm, mỗi nhóm 1 món), Số lượng, Giá combo, Bật, Ghi chú |
 | `HangThanhVien` | Hạng, Chi tiêu 12 tháng từ, Giảm %, Giảm tối đa trên hàng combo %, Ghi chú |
 | `CauHinh` | Khoá / giá trị, xem `CONFIG_DEFAULT`. Có `ma_pin` (nhân viên), `ma_pin_chu` (chủ), thông tin ngân hàng, cấu hình loyalty |
 | `ThanhToan` | Sổ thu từ SePay: Thời gian, Mã GD SePay (dùng để chống trùng), Mã đơn, Số tiền, Nội dung CK, Ngân hàng, Kết quả |

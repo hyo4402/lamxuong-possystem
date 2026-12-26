@@ -1095,26 +1095,25 @@ $('cart').addEventListener('input', e => {
 });
 $('cart').addEventListener('change', e => { if (e.target.dataset.f === 'qty') { renderCart(); renderGrid(); } });
 
-/* Combo tự áp — giống hệt comboCalc_ trong Code.gs (sửa thì sửa cả 2) */
+/* Combo tự áp — giống hệt comboCalc_ trong Code.gs (Popup.html, index.html, don.html đều có: sửa thì sửa hết) */
 function comboCalc(lines, promos) {
-  const res = { total: 0, paid: 0, applied: [] }, groups = {};
-  promos.forEach(p => (groups[p.g] = groups[p.g] || []).push(p));
-  Object.keys(groups).forEach(g => {
-    const units = [];
-    lines.forEach(l => { if (l.g === g) for (let i = 0; i < l.qty; i++) units.push(l.price); });
-    units.sort((a, b) => b - a);
-    groups[g].slice().sort((a, b) => b.qty - a.qty).forEach(p => {
-      let n = 0, disc = 0;
-      while (units.length >= p.qty) {
-        const take = units.splice(0, p.qty);
-        const sum = take.reduce((s, x) => s + x, 0);
-        if (sum <= p.price) { units.unshift(...take); break; }
-        disc += sum - p.price; n++;
-      }
-      if (n) { res.applied.push({ name: p.name, n, disc }); res.total += disc; res.paid += n * p.price; }
+  const res = { total: 0, paid: 0, applied: [] }, units = {};
+  lines.forEach(l => { for (let i = 0; i < l.qty; i++) (units[l.g] = units[l.g] || []).push(l.price); });
+  Object.keys(units).forEach(g => units[g].sort((a, b) => b - a));
+  for (;;) {   // mỗi vòng áp 1 combo: combo nào bớt được nhiều nhất thì áp trước, lấy món giá cao trước
+    let best = null;
+    promos.forEach(p => {
+      const need = {}; let sum = 0;
+      if (p.gs) p.gs.forEach(g => { need[g] = (need[g] || 0) + 1; }); else need[p.g] = p.qty;
+      const du = Object.keys(need).every(g => (units[g] || []).length >= need[g] && units[g].slice(0, need[g]).every(x => { sum += x; return true; }));
+      if (du && sum > p.price && (!best || sum - p.price > best.disc)) best = { p, need, disc: sum - p.price };
     });
-  });
-  return res;
+    if (!best) return res;
+    Object.keys(best.need).forEach(g => units[g].splice(0, best.need[g]));
+    const a = res.applied.find(x => x.name === best.p.name);
+    if (a) { a.n++; a.disc += best.disc; } else res.applied.push({ name: best.p.name, n: 1, disc: best.disc });
+    res.total += best.disc; res.paid += best.p.price;
+  }
 }
 function calc() {
   const tamtinh = CART.reduce((s, l) => s + l.price * l.qty, 0);

@@ -247,7 +247,7 @@ function setup() {
   fmtCol_(km, 'Giá combo', money); fmtCol_(km, 'Số lượng', '0');
   colRange_(km, 'Bật', 50).insertCheckboxes();
   listCol_(km, 'Loại', LOAI_KM);
-  km.sh.getRange(1, km.col['Nhóm SP'] + 1).setNote('Gõ đúng tên ở cột "Nhóm SP" bên tab SanPham. Mua đủ "Số lượng" (mix màu/size tuỳ ý) thì tự tính "Giá combo".');
+  km.sh.getRange(1, km.col['Nhóm SP'] + 1).setNote('Gõ đúng tên ở cột "Nhóm SP" bên tab SanPham. Mua đủ "Số lượng" (mix màu/size tuỳ ý) thì tự tính "Giá combo". Combo ghép 2 nhóm khác nhau thì gõ dấu + ở giữa, VD: Túi pouch + Lót ly vải (mỗi nhóm 1 món).');
 
   const ct = table_(ss, 'CT');
   fmtCol_(ct, 'Ngày', 'dd/mm/yyyy hh:mm'); fmtCol_(ct, 'Đơn giá', money); fmtCol_(ct, 'Thành tiền', money);
@@ -298,37 +298,42 @@ function promos_(ss) {
     const qty = Math.floor(Number(r[c['Số lượng']]));
     const price = Number(r[c['Giá combo']]);
     if (!name || !isTrue_(r[c['Bật']]) || String(r[c['Loại']]).indexOf('Combo') !== 0) return;
-    if (!(qty >= 2) || !(price >= 0) || !gkey_(r[c['Nhóm SP']])) return;
-    out.push({ name: name, g: gkey_(r[c['Nhóm SP']]), qty: qty, price: price });
+    const g = gkey_(r[c['Nhóm SP']]);
+    if (!(price > 0) || !g) return;
+    if (g.indexOf('+') > 0) {   // ghép nhóm: "Túi pouch + Lót ly vải" = mỗi nhóm 1 món, không cần cột Số lượng
+      const gs = g.split('+').map(gkey_).filter(String);
+      if (gs.length > 1) out.push({ name: name, g: g, gs: gs, qty: gs.length, price: price });
+      return;
+    }
+    if (!(qty >= 2)) return;
+    out.push({ name: name, g: g, qty: qty, price: price });
   });
   return out;
 }
 
 /**
- * Tính combo. lines = [{g, price, qty}], promos = promos_().
- * Mỗi nhóm: gom combo nhiều món trước (4 rồi 2), lấy món giá cao trước. Trả {total, applied:[{name,n,disc}]}
- * (Popup.html, index.html và don.html có bản tương tự để hiện tổng tiền trước khi lưu — sửa thì sửa hết.)
+ * Tính combo. lines = [{g, price, qty}], promos = promos_(). Trả {total, paid, applied:[{name,n,disc}]}
+ * Combo cùng nhóm: đủ "Số lượng" món của nhóm (mix tuỳ ý). Combo ghép nhóm (gs): mỗi nhóm trong danh sách 1 món.
+ * (Popup.html, index.html và don.html có bản giống hệt để hiện tổng tiền trước khi lưu — sửa thì sửa hết.)
  */
 function comboCalc_(lines, promos) {
-  const res = { total: 0, paid: 0, applied: [] };
-  const groups = {};
-  promos.forEach(function (p) { (groups[p.g] = groups[p.g] || []).push(p); });
-  Object.keys(groups).forEach(function (g) {
-    const units = [];
-    lines.forEach(function (l) { if (l.g === g) for (let i = 0; i < l.qty; i++) units.push(l.price); });
-    units.sort(function (a, b) { return b - a; });
-    groups[g].slice().sort(function (a, b) { return b.qty - a.qty; }).forEach(function (p) {
-      let n = 0, disc = 0;
-      while (units.length >= p.qty) {
-        const take = units.splice(0, p.qty);
-        const sum = take.reduce(function (s, x) { return s + x; }, 0);
-        if (sum <= p.price) { units.unshift.apply(units, take); break; }
-        disc += sum - p.price; n++;
-      }
-      if (n) { res.applied.push({ name: p.name, n: n, disc: disc }); res.total += disc; res.paid += n * p.price; }
+  const res = { total: 0, paid: 0, applied: [] }, units = {};
+  lines.forEach(l => { for (let i = 0; i < l.qty; i++) (units[l.g] = units[l.g] || []).push(l.price); });
+  Object.keys(units).forEach(g => units[g].sort((a, b) => b - a));
+  for (;;) {   // mỗi vòng áp 1 combo: combo nào bớt được nhiều nhất thì áp trước, lấy món giá cao trước
+    let best = null;
+    promos.forEach(p => {
+      const need = {}; let sum = 0;
+      if (p.gs) p.gs.forEach(g => { need[g] = (need[g] || 0) + 1; }); else need[p.g] = p.qty;
+      const du = Object.keys(need).every(g => (units[g] || []).length >= need[g] && units[g].slice(0, need[g]).every(x => { sum += x; return true; }));
+      if (du && sum > p.price && (!best || sum - p.price > best.disc)) best = { p, need, disc: sum - p.price };
     });
-  });
-  return res;
+    if (!best) return res;
+    Object.keys(best.need).forEach(g => units[g].splice(0, best.need[g]));
+    const a = res.applied.find(x => x.name === best.p.name);
+    if (a) { a.n++; a.disc += best.disc; } else res.applied.push({ name: best.p.name, n: 1, disc: best.disc });
+    res.total += best.disc; res.paid += best.p.price;
+  }
 }
 const kmText_ = function (km) { return km.applied.map(function (a) { return a.name + ' ×' + a.n; }).join(', '); };
 

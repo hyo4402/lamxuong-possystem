@@ -395,15 +395,25 @@ function needPos(cb) {
   if (POS && POS.products) return cb();
   google.script.run.withSuccessHandler(d => { POS = d; cb(); }).withFailureHandler(e => toast('Chưa tải được sản phẩm: ' + e.message, '', null, true)).getInitData(PIN);
 }
-// Bản rút gọn của comboCalc_ trong Code.gs (index.html cũng có) - chỉ để xem trước, số cuối cùng do máy chủ tính
+// Giống hệt comboCalc_ trong Code.gs (index.html cũng có: sửa thì sửa hết) - chỉ để xem trước, số cuối cùng do máy chủ tính
 function comboCalc(lines, promos) {
-  let total = 0, paid = 0; const g = {};
-  promos.forEach(p => (g[p.g] = g[p.g] || []).push(p));
-  Object.keys(g).forEach(k => {
-    const u = []; lines.forEach(l => { if (l.g === k) for (let i = 0; i < l.q; i++) u.push(l.p); }); u.sort((a, b) => b - a);
-    g[k].slice().sort((a, b) => b.qty - a.qty).forEach(p => { while (u.length >= p.qty) { const t = u.splice(0, p.qty), s = t.reduce((x, y) => x + y, 0); if (s <= p.price) { u.unshift(...t); break; } total += s - p.price; paid += p.price; } });
-  });
-  return { total, paid };
+  const res = { total: 0, paid: 0, applied: [] }, units = {};
+  lines.forEach(l => { for (let i = 0; i < l.qty; i++) (units[l.g] = units[l.g] || []).push(l.price); });
+  Object.keys(units).forEach(g => units[g].sort((a, b) => b - a));
+  for (;;) {   // mỗi vòng áp 1 combo: combo nào bớt được nhiều nhất thì áp trước, lấy món giá cao trước
+    let best = null;
+    promos.forEach(p => {
+      const need = {}; let sum = 0;
+      if (p.gs) p.gs.forEach(g => { need[g] = (need[g] || 0) + 1; }); else need[p.g] = p.qty;
+      const du = Object.keys(need).every(g => (units[g] || []).length >= need[g] && units[g].slice(0, need[g]).every(x => { sum += x; return true; }));
+      if (du && sum > p.price && (!best || sum - p.price > best.disc)) best = { p, need, disc: sum - p.price };
+    });
+    if (!best) return res;
+    Object.keys(best.need).forEach(g => units[g].splice(0, best.need[g]));
+    const a = res.applied.find(x => x.name === best.p.name);
+    if (a) { a.n++; a.disc += best.disc; } else res.applied.push({ name: best.p.name, n: 1, disc: best.disc });
+    res.total += best.disc; res.paid += best.p.price;
+  }
 }
 const tay = o => Math.max(0, o.giam - o.km - o.hg - o.pd);   // phần giảm tay, không gồm combo / hạng / điểm
 const itemsKey = a => JSON.stringify(a.map(i => [i.s, i.n, i.q, i.p, i.g]));
@@ -411,7 +421,7 @@ function calc() {
   const doi = itemsKey(E.items) !== itemsKey(CUR.items), tam = E.items.reduce((s, i) => s + i.q * i.p, 0);
   if (!doi) { const tong = CUR.tong + E.ship - CUR.ship - (E.giam - tay(CUR)); return { doi, tam, km: CUR.km, hg: CUR.hg, pd: CUR.pd, tong: Math.max(tong, E.ship) }; }
   const prod = POS ? POS.products : [], grp = s => gkey((prod.find(p => p.sku === s) || {}).group);
-  const c = comboCalc(E.items.map(i => ({ g: grp(i.s), p: i.p, q: i.q })), POS && POS.promos || []);
+  const c = comboCalc(E.items.map(i => ({ g: grp(i.s), price: i.p, qty: i.q })), POS && POS.promos || []);
   const t = CUR.hang && POS && POS.loyalty && POS.loyalty.tiers.find(x => x.name === CUR.hang);
   const hg = t ? Math.round(Math.max(0, tam - c.total - c.paid) * t.pct / 100 + c.paid * t.comboPct / 100) : 0, pd = Math.min(CUR.pd, tam - c.total - hg);
   return { doi, tam, km: c.total, hg, pd, tong: Math.max(0, tam - c.total - hg - pd - E.giam) + E.ship };
