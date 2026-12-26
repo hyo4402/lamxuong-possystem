@@ -456,10 +456,41 @@ function spName_(t, r) {
   const g = function (h) { return t.col[h] === undefined ? '' : String(r[t.col[h]] == null ? '' : r[t.col[h]]).trim(); };
   return g('Tên SP') || [g('Nhóm SP'), g('Màu / Mẫu'), g('Size / Quy cách')].filter(String).join(' - ') || g('SKU');
 }
+/**
+ * Đọc nhiều tab bằng 1 lượt gọi (dịch vụ nâng cao "Google Sheets API"), table_ / config_ lấy ra dùng 1 lần.
+ * Chỉ gọi TRƯỚC khi ghi. Dịch vụ lỗi hoặc chưa bật thì bỏ qua, table_ tự đọc từng tab như cũ.
+ */
+let PRE_ = {};
+const COT_NGAY = { 'Ngày': 1, 'Ngày tạo': 1, 'Ngày hẹn giao': 1, 'Đơn gần nhất': 1 };
+function preload_(ss, keys) {
+  try {
+    const r = Sheets.Spreadsheets.Values.batchGet(ss.getId(), { ranges: keys.map(function (k) { return TAB[k]; }), valueRenderOption: 'UNFORMATTED_VALUE', dateTimeRenderOption: 'SERIAL_NUMBER' });
+    keys.forEach(function (k, i) { PRE_[TAB[k]] = rows_(r.valueRanges[i].values || [[]]); });
+  } catch (e) { PRE_ = {}; console.warn('Đọc gộp không được, đọc từng tab: ' + e.message); }
+}
+// Đưa về đúng dạng getValues(): ô trống cuối hàng là '', số ở cột ngày là Date
+function rows_(v) {
+  const w = v.reduce(function (m, r) { return Math.max(m, r.length); }, 1);
+  const ngay = (v[0] || []).map(function (h) { return !!COT_NGAY[String(h).trim()]; });
+  return v.map(function (r, i) {
+    const o = [];
+    for (let j = 0; j < w; j++) {
+      const x = r[j] === undefined || r[j] === null ? '' : r[j];
+      o.push(i && ngay[j] && typeof x === 'number' ? new Date(Math.round((x - 25569) * 86400000 - 7 * 3600000)) : x);
+    }
+    return o;
+  });
+}
+function values_(sh, name) {
+  const v = PRE_[name];
+  if (v) { delete PRE_[name]; return v; }
+  return sh.getDataRange().getValues();   // 1 lượt gọi: mỗi lượt gọi Sheet mất 0,1-0,3 giây
+}
+
 function table_(ss, key) {
   const sh = ss.getSheetByName(TAB[key]);
   if (!sh) throw new Error('Thiếu tab "' + TAB[key] + '". Chạy menu 🧾 Đơn hàng > Thiết lập.');
-  const values = sh.getDataRange().getValues();   // 1 lượt gọi thay vì 3: mỗi lượt gọi Sheet mất 0,1-0,3 giây
+  const values = values_(sh, TAB[key]);
   const headers = values[0].map(function (h) { return String(h).trim(); });
   const col = {};
   headers.forEach(function (h, i) { if (h && col[h] === undefined) col[h] = i; });
@@ -549,7 +580,8 @@ function config_(ss) {
   const sh = ss.getSheetByName(TAB.CH);
   const c = {};
   if (!sh) return c;
-  sh.getDataRange().getValues().slice(1).forEach(function (r) {
+  if (!PRE_[TAB.CH]) preload_(ss, ['CH']);
+  values_(sh, TAB.CH).slice(1).forEach(function (r) {
     const k = String(r[0]).trim();
     if (k) c[k] = r[1];
   });
@@ -679,6 +711,7 @@ function getInitData(pin) { guard_(pin); return getInitData_(); }
 function getInitData_() {
   const ss = ss_();
   const cfg = config_(ss);
+  preload_(ss, ['SP', 'KH', 'KM', 'HT', 'DH']);
 
   const sp = table_(ss, 'SP'), c = sp.col;
   const products = [];
@@ -720,6 +753,7 @@ function lookupCustomer(sdt, pin) {
   guard_(pin);
   const ss = ss_(), ph = normPhone_(sdt);
   if (ph.length !== 10) return null;
+  preload_(ss, ['KH', 'DH']);
   const kh = table_(ss, 'KH'), k = kh.col;
   const r = kh.rows.find(function (x) { return normPhone_(x[k['SĐT']]) === ph; });
   const loy = loyaltyMap_(table_(ss, 'DH'), new Date(), ph)[ph] || { s: 0, p: 0 };
@@ -744,6 +778,7 @@ function createOrder(p, pin) {
   const cfg = config_(ss);
   try {
     const now = new Date();
+    preload_(ss, ['SP', 'DH', 'KM', 'HT', 'KH', 'CT']);
 
     // ---- Sản phẩm
     const sp = table_(ss, 'SP'), sc = sp.col;
@@ -1037,7 +1072,9 @@ function openLichGiao() {
 
 /** Các đơn có ngày hẹn giao (bỏ đơn đã huỷ), cho màn hình lịch. */
 function getSchedule() {
-  const ss = ss_(), dh = table_(ss, 'DH'), c = dh.col;
+  const ss = ss_();
+  preload_(ss, ['DH']);
+  const dh = table_(ss, 'DH'), c = dh.col;
   const val = (r, k) => (c[k] === undefined ? '' : r[c[k]]);
   const out = [];
   dh.rows.forEach(function (r) {
@@ -1056,7 +1093,9 @@ function getSchedule() {
 /** Mọi đơn (kể cả đã hủy / chưa hẹn ngày) kèm danh sách món, mới nhất trước. Cho màn Đơn hàng trong app. */
 function getOrders(pin) {
   guard_(pin);
-  const ss = ss_(), dh = table_(ss, 'DH'), lines = {};
+  const ss = ss_();
+  preload_(ss, ['DH', 'CT']);
+  const dh = table_(ss, 'DH'), lines = {};
   ctLines_(table_(ss, 'CT')).forEach(function (l) { (lines[l.ma] = lines[l.ma] || []).push(l); });
   const out = [];
   dh.rows.forEach(function (r) {
@@ -1126,7 +1165,10 @@ function updateOrder(ma, p, pin) {
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(20000)) throw new Error('Đang có đơn khác được lưu, thử lại sau vài giây');
   try {
-    const ss = ss_(), cfg = config_(ss), dh = table_(ss, 'DH'), c = dh.col;
+    const ss = ss_(), cfg = config_(ss);
+    preload_(ss, has('items') ? ['DH', 'CT', 'SP', 'KM', 'HT', 'KH'] : p.st === 'Đã hủy' ? ['DH', 'CT', 'SP', 'HT', 'KH']
+      : has('giam') || has('sdt') || has('ten') || has('dc') ? ['DH', 'HT', 'KH'] : ['DH']);
+    const dh = table_(ss, 'DH'), c = dh.col;
     let ri = -1;
     for (let i = dh.rows.length - 1; i >= 0 && ri < 0; i--) if (String(dh.rows[i][c['Mã đơn']]).trim() === ma) ri = i;
     if (!ma || ri < 0) throw new Error('Không tìm thấy đơn ' + ma);
