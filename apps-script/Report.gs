@@ -69,7 +69,7 @@ function rpLoad_(ss) {
   };
   return {
     orders: pick('DH', ['Mã đơn', 'Ngày tạo', 'Mã KH', 'Tên KH', 'SĐT', 'Địa chỉ giao', 'Tạm tính', 'Giảm giá', 'Phí ship', 'Tổng', 'Đã cọc', 'Còn lại', 'Thanh toán', 'Trạng thái', 'Kênh']),
-    lines: pick('CT', ['Mã đơn', 'Ngày', 'SKU', 'Tên SP', 'SL', 'Đơn giá', 'Thành tiền', 'Ghi chú dòng']),
+    lines: pick('CT', ['Mã đơn', 'Ngày', 'SKU', 'Tên SP', 'SL', 'Đơn giá', 'Thành tiền', 'Ghi chú dòng']).map(rpCombo_),
     customers: pick('KH', ['Mã KH', 'Tên KH', 'SĐT', 'Địa chỉ', 'Kênh']),
     products: pick('SP', ['SKU', 'Tên SP', 'Danh mục'])
   };
@@ -534,4 +534,11 @@ function renderReport_(sh, R, from, to, now, tz) {
   sh.setFrozenRows(3);
   sh.getRange(row, 1, Math.max(1, sh.getMaxRows() - row + 1), 14).setBackground(C.bg);
   sh.activate();
+}
+
+// Combo: gộp mọi cách phối màu về một sản phẩm combo khi làm báo cáo
+function rpCombo_(l) {
+  const cb = comboSku_(l['SKU']);
+  if (cb) { l['SKU'] = cb.base; l['Tên SP'] = String(l['Tên SP']).replace(/\s*\([^()]*\)$/, ''); }
+  return l;
 }

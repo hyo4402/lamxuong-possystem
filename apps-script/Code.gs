@@ -20,7 +20,7 @@ const LOAI_KM = ['Combo (tự áp)'];   // sau này thêm: Giảm % (chọn), Gi
 // Cột tuỳ chọn: Thiết lập sẽ tự thêm, nhưng thiếu cũng không báo lỗi.
 // Các dòng cùng "Nhóm SP" gộp thành 1 thẻ ngoài lưới, bấm vào chọn Màu / Size.
 const COLS_OPT = {
-  SP: ['Nhóm SP', 'Màu / Mẫu', 'Size / Quy cách'],
+  SP: ['Nhóm SP', 'Màu / Mẫu', 'Size / Quy cách', 'Combo món 1', 'Combo món 2', 'Combo món 3'],
   DH: ['Kênh', 'Giảm KM', 'Khuyến mãi', 'Hạng', 'Giảm hạng', 'Điểm dùng', 'Giảm điểm', 'Điểm cộng', 'Cần cọc', 'Đã hoàn kho'],
   KH: ['Hạng', 'Điểm']
 };
@@ -205,6 +205,10 @@ function setup() {
   // Nhóm SP: dropdown gợi ý từ chính các tên nhóm đã gõ, vẫn cho gõ tên mới
   const grp = colRange_(sp, 'Nhóm SP', 300);
   grp.setDataValidation(SpreadsheetApp.newDataValidation().requireValueInRange(grp, true).setAllowInvalid(true).build());
+  COMBO_MON.forEach(function (h) {
+    colRange_(sp, h, 300).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInRange(grp, true).setAllowInvalid(true).build());
+    sp.sh.getRange(1, sp.col[h] + 1).setNote('Chỉ điền cho sản phẩm combo: chọn Nhóm SP của từng món trong combo. Khi tạo đơn app sẽ hỏi màu từng món, bill ra 1 dòng, kho trừ ở từng món.');
+  });
   sp.sh.getRange(1, sp.col['Nhóm SP'] + 1, 1, 1).setNote('Các dòng cùng tên nhóm gộp thành 1 thẻ khi tạo đơn. Để trống = sản phẩm đứng riêng.');
 
   const kh = table_(ss, 'KH');
@@ -318,7 +322,7 @@ function promos_(ss) {
  */
 function comboCalc_(lines, promos) {
   const res = { total: 0, paid: 0, applied: [] }, units = {};
-  lines.forEach(l => { for (let i = 0; i < l.qty; i++) (units[l.g] = units[l.g] || []).push(l.price); });
+  lines.forEach(l => { if (l.cb) { res.paid += l.price * l.qty; return; } for (let i = 0; i < l.qty; i++) (units[l.g] = units[l.g] || []).push(l.price); });
   Object.keys(units).forEach(g => units[g].sort((a, b) => b - a));
   for (;;) {   // mỗi vòng áp 1 combo: combo nào bớt được nhiều nhất thì áp trước, lấy món giá cao trước
     let best = null;
@@ -461,6 +465,40 @@ function spName_(t, r) {
   const g = function (h) { return t.col[h] === undefined ? '' : String(r[t.col[h]] == null ? '' : r[t.col[h]]).trim(); };
   return g('Tên SP') || [g('Nhóm SP'), g('Màu / Mẫu'), g('Size / Quy cách')].filter(String).join(' - ') || g('SKU');
 }
+/* ---------- SẢN PHẨM COMBO ----------
+ * Sản phẩm có điền "Combo món 1..3" (= Nhóm SP của từng món) là combo: chọn màu từng món, đơn và bill chỉ 1 dòng.
+ * Món đã chọn nằm trong cột SKU của ChiTietDon: "COMBO - TUIVI [TUI01-XS-HONG + VI01-NS]". Kho trừ / hoàn ở từng món, không đụng tồn của dòng combo.
+ */
+const COMBO_MON = ['Combo món 1', 'Combo món 2', 'Combo món 3'];
+function comboSku_(sku) { const m = String(sku || '').trim().match(/^(.+?)\s*\[(.+)\]$/); return m ? { base: m[1], parts: m[2].split('+').map(function (x) { return x.trim(); }) } : null; }
+function comboNeed_(sp, r) { return COMBO_MON.map(function (h) { return sp.col[h] === undefined || r[sp.col[h]] == null ? '' : String(r[sp.col[h]]).trim().replace(/\s+/g, ' '); }).filter(String); }
+const comboGrp_ = function (sp, r) { const g = sp.col['Nhóm SP']; return (g === undefined ? '' : gkey_(r[g])) || gkey_(spName_(sp, r)); };
+// Các dòng SanPham của từng món đã chọn. Không phải combo -> []
+function comboParts_(sp, idx, r, cb) {
+  const need = comboNeed_(sp, r), ten = spName_(sp, r);
+  if (!need.length) { if (cb) throw new Error(ten + ' chưa khai báo món trong combo ở tab SanPham'); return []; }
+  if (!cb || cb.parts.length !== need.length) throw new Error(ten + ': cần chọn màu từng món. Nếu không thấy chỗ chọn, đóng app rồi mở lại');
+  return cb.parts.map(function (k, i) {
+    const x = sp.rows[idx[k]];
+    if (!x) throw new Error('Không tìm thấy SKU ' + k);
+    if (comboGrp_(sp, x) !== gkey_(need[i])) throw new Error(ten + ': ' + spName_(sp, x) + ' không phải ' + need[i]);
+    return x;
+  });
+}
+// "Combo Túi + Ví (Túi pouch Hồng, Ví vải mini Nâu sao)". Size chỉ ghi khi nhóm đó đang bán nhiều size. Giống comboName ở giao diện
+function comboName_(sp, r, mon) {
+  const c = sp.col, v = function (x, h) { return c[h] === undefined || x[c[h]] == null ? '' : String(x[c[h]]).trim().replace(/\s+/g, ' '); };
+  if (!mon.length) return spName_(sp, r);
+  return spName_(sp, r) + ' (' + mon.map(function (x) {
+    const g = gkey_(v(x, 'Nhóm SP')), size = {};
+    if (g) sp.rows.forEach(function (y) { if (gkey_(v(y, 'Nhóm SP')) === g && !isTrue_(y[c['Ngừng bán']])) size[v(y, 'Size / Quy cách')] = 1; });
+    const l = [v(x, 'Màu / Mẫu'), Object.keys(size).length > 1 ? v(x, 'Size / Quy cách') : ''].filter(String).join(' ');
+    return g && l ? v(x, 'Nhóm SP') + ' ' + l : spName_(sp, x);
+  }).join(', ') + ')';
+}
+// Cộng số lượng theo SKU thật trong kho: dòng combo tính vào từng món
+function addQty_(map, sku, n) { const cb = comboSku_(sku); (cb ? cb.parts : [sku]).forEach(function (k) { map[k] = (map[k] || 0) + n; }); }
+
 /**
  * Đọc nhiều tab bằng 1 lượt gọi (dịch vụ nâng cao "Google Sheets API"), table_ / config_ lấy ra dùng 1 lần.
  * Chỉ gọi TRƯỚC khi ghi. Dịch vụ lỗi hoặc chưa bật thì bỏ qua, table_ tự đọc từng tab như cũ.
@@ -733,7 +771,7 @@ function getInitData_() {
       price: Number(r[c['Giá bán']]) || 0,
       stock: (st === '' || st == null || !isFinite(Number(st))) ? -1 : Number(st),   // -1 = không theo dõi tồn
       track: !(st === '' || st == null || !isFinite(Number(st))),
-      group: group, color: color, size: size,
+      group: group, color: color, size: size, combo: comboNeed_(sp, r),
       img: imgInfo_(r[c['Ảnh']])
     });
   });
@@ -795,9 +833,9 @@ function createOrder(p, pin) {
     const lines = [];
 
     p.items.forEach(function (it) {
-      const i = idx[String(it.sku).trim()];
+      const cb = comboSku_(it.sku), i = idx[cb ? cb.base : String(it.sku).trim()];
       if (i === undefined) throw new Error('Không tìm thấy SKU ' + it.sku);
-      const r = sp.rows[i];
+      const r = sp.rows[i], mon = comboParts_(sp, idx, r, cb), goc = String(r[sc['SKU']]).trim();
       const qty = Math.floor(Number(it.qty));
       if (!(qty > 0)) throw new Error('Số lượng không hợp lệ: ' + it.sku);
       const price = (it.price === '' || it.price == null) ? (Number(r[sc['Giá bán']]) || 0) : Math.round(Number(it.price));
@@ -805,14 +843,15 @@ function createOrder(p, pin) {
       const amount = price * qty;
       tamtinh += amount;
       lines.push({
-        sku: String(r[sc['SKU']]).trim(), name: spName_(sp, r), qty: qty, price: price,
-        amount: amount, note: String(it.note || '').trim(), ref: imgRef_(r[sc['Ảnh']]),
-        g: sc['Nhóm SP'] === undefined ? '' : gkey_(r[sc['Nhóm SP']])
+        sku: mon.length ? goc + ' [' + cb.parts.join(' + ') + ']' : goc, name: comboName_(sp, r, mon), qty: qty, price: price,
+        amount: amount, note: String(it.note || '').trim(), ref: imgRef_(r[sc['Ảnh']]) || (mon.length ? imgRef_(mon[0][sc['Ảnh']]) : ''),
+        g: sc['Nhóm SP'] === undefined ? '' : gkey_(r[sc['Nhóm SP']]), cb: mon.length > 0
       });
-      if (trackStock && r[sc['Tồn kho']] !== '') {
-        r[sc['Tồn kho']] = (Number(r[sc['Tồn kho']]) || 0) - qty;
+      (mon.length ? mon : [r]).forEach(function (x) {
+        if (!trackStock || x[sc['Tồn kho']] === '') return;
+        x[sc['Tồn kho']] = (Number(x[sc['Tồn kho']]) || 0) - qty;
         stockTouched = true;
-      }
+      });
     });
 
     // ---- Khách (cần trước để tính hạng/điểm)
@@ -965,10 +1004,10 @@ function getBill_(orderId) {
 
   const ct = table_(ss, 'CT'), k = ct.col;
   const items = ct.rows.filter(function (x) { return String(x[k['Mã đơn']]).trim() === orderId; }).map(function (x) {
-    const sku = String(x[k['SKU']]).trim();
+    const sku = String(x[k['SKU']]).trim(), cb = comboSku_(sku);
     return {
       sku: sku, name: String(x[k['Tên SP']]), qty: Number(x[k['SL']]) || 0, price: Number(x[k['Đơn giá']]) || 0,
-      amount: Number(x[k['Thành tiền']]) || 0, note: String(x[k['Ghi chú dòng']] || ''), ref: imgBySku[sku] || ''
+      amount: Number(x[k['Thành tiền']]) || 0, note: String(x[k['Ghi chú dòng']] || ''), ref: imgBySku[sku] || (cb && (imgBySku[cb.base] || imgBySku[cb.parts[0]])) || ''
     };
   });
 
@@ -1214,12 +1253,13 @@ function updateOrder(ma, p, pin) {
     if (doiMon) {
       if (!p.items.length) throw new Error('Đơn phải còn ít nhất 1 sản phẩm. Muốn bỏ cả đơn thì chuyển sang Đã hủy');
       lines = p.items.map(function (it) {
-        const sku = String(it.s || '').trim(), q = Math.floor(Number(it.q)), gia = Math.round(Number(it.p)), x = sp.rows[idx[sku]];
+        const sku = String(it.s || '').trim(), q = Math.floor(Number(it.q)), gia = Math.round(Number(it.p)), cb = comboSku_(sku), x = sp.rows[idx[cb ? cb.base : sku]];
         const truoc = cu.items.filter(function (l) { return l.s === sku && (sku || l.n === it.n); })[0];
         if (!x && !truoc) throw new Error('Không tìm thấy SKU ' + sku);
         if (!(q > 0)) throw new Error('Số lượng không hợp lệ: ' + (it.n || sku));
         if (!(gia >= 0)) throw new Error('Giá không hợp lệ: ' + (it.n || sku));
-        return { s: sku, n: truoc ? truoc.n : spName_(sp, x), q: q, p: gia, a: q * gia, g: String(it.g || '').trim(),
+        const mon = truoc ? [] : comboParts_(sp, idx, x, cb);
+        return { s: sku, n: truoc ? truoc.n : comboName_(sp, x, mon), cb: !!cb, q: q, p: gia, a: q * gia, g: String(it.g || '').trim(),
           grp: x && sc['Nhóm SP'] !== undefined ? gkey_(x[sc['Nhóm SP']]) : '' };
       });
     }
@@ -1233,7 +1273,7 @@ function updateOrder(ma, p, pin) {
     let giam = has('giam') ? tien('giam', 'Giảm giá') : giamCu, tong = cu.tong;
     if (doiMon) {
       const tam = lines.reduce(function (s, l) { return s + l.a; }, 0);
-      const km = comboCalc_(lines.map(function (l) { return { g: l.grp, price: l.p, qty: l.q }; }), promos_(ss));
+      const km = comboCalc_(lines.map(function (l) { return { g: l.grp, price: l.p, qty: l.q, cb: l.cb }; }), promos_(ss));
       const hang = cu.hang ? hangs().filter(function (t) { return t.name === cu.hang; })[0] : null;
       const hg = hang ? loyaltyCalc_(tam - km.total, km.paid, hang, 0, 0, loyCfg_(cfg)).tierDisc : 0;
       const pd = Math.min(cu.pd, tam - km.total - hg);
@@ -1270,8 +1310,8 @@ function updateOrder(ma, p, pin) {
     // ---- Kho: phần đang giữ trước và sau khi sửa
     if (doiKho && isTrue_(cfg.tru_ton_kho)) {
       const huy = st === HUY, lech = {};
-      if (!daHoan) cu.items.forEach(function (l) { lech[l.s] = (lech[l.s] || 0) + l.q; });
-      if (!huy) lines.forEach(function (l) { lech[l.s] = (lech[l.s] || 0) - l.q; });
+      if (!daHoan) cu.items.forEach(function (l) { addQty_(lech, l.s, l.q); });
+      if (!huy) lines.forEach(function (l) { addQty_(lech, l.s, -l.q); });
       Object.keys(lech).forEach(function (k) {
         const x = sp.rows[idx[k]];
         if (!lech[k] || !x || String(x[sc['Tồn kho']]).trim() === '' || !isFinite(Number(x[sc['Tồn kho']]))) return;
@@ -1336,7 +1376,7 @@ function deleteOrder(ma, pin) {
 
     if (isTrue_(cfg.tru_ton_kho) && !(c[HOAN_KHO] !== undefined && isTrue_(r[c[HOAN_KHO]]))) {
       const tra = {};
-      cu.items.forEach(function (l) { tra[l.s] = (tra[l.s] || 0) + l.q; });
+      cu.items.forEach(function (l) { addQty_(tra, l.s, l.q); });
       sp.rows.forEach(function (x, i) {
         const k = String(x[sc['SKU']]).trim(), t = x[sc['Tồn kho']];
         if (k && tra[k] && String(t).trim() !== '' && isFinite(Number(t))) sp.sh.getRange(i + 2, sc['Tồn kho'] + 1).setValue(Number(t) + tra[k]);

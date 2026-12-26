@@ -142,6 +142,8 @@
   .pl { max-height: 290px; overflow-y: auto; margin-top: 6px; }
   .pl button { display: flex; justify-content: space-between; gap: 12px; width: 100%; padding: 11px 2px; border-bottom: 1px solid var(--line); }
   .pl small { display: block; color: var(--muted); font-size: 13px; } .pl b { font-weight: 600; flex: none; }
+  .cbx { padding: 10px 0; } .cbx p { margin: 14px 0 8px; color: var(--muted); } .cbx p span { color: var(--text); font-weight: 600; } .cbx button:disabled { opacity: .45; } .cbx .sts button:disabled { text-decoration: line-through; }
+  .pl:has(.cbx) { max-height: none; } .pl .cbx button { display: grid; place-items: center; width: auto; border: 0; padding: 0 14px; } .pl .cbx .f2 { margin-top: 12px; }
   .none { color: var(--muted); margin: 12px 0; }
   .go.ed { grid-template-columns: auto 1fr; margin: 0 -20px; padding: 12px 20px 0; border-top: 1px solid var(--line); z-index: 2; }
   .sum { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; color: var(--muted); font-size: 14px; } .sum b { font-size: 22px; color: var(--text); }
@@ -421,10 +423,19 @@ function needPos(cb) {
   if (POS && POS.products) return cb();
   google.script.run.withSuccessHandler(d => { POS = d; cb(); }).withFailureHandler(e => toast('Chưa tải được sản phẩm: ' + e.message, '', null, true)).getInitData(PIN);
 }
+/* Sản phẩm combo (cột "Combo món 1..3" ở tab SanPham): SKU dòng đơn = "MÃ COMBO [sku món 1 + sku món 2]". Giống comboSku_ / comboName_ trong Code.gs */
+const comboSku = v => { const m = String(v || '').match(/^(.+?)\s*\[(.+)\]$/); return m ? { base: m[1], parts: m[2].split('+').map(x => x.trim()) } : null; };
+const isCombo = p => !!(p && p.combo && p.combo.length);
+const comboVars = (n, all) => all.filter(p => !isCombo(p) && gkey(p.group || p.name) === gkey(n));
+function comboLabel(p, all) {   // "Hồng"; nhóm đang bán nhiều size thì "Hồng XS"
+  const size = new Set(all.filter(x => p.group && gkey(x.group) === gkey(p.group)).map(x => x.size || ''));
+  return [p.color, size.size > 1 ? p.size : ''].filter(Boolean).join(' ') || p.name;
+}
+const comboText = (vs, all) => vs.map(p => { const l = comboLabel(p, all); return p.group && l !== p.name ? p.group + ' ' + l : p.name; }).join(', ');
 // Giống hệt comboCalc_ trong Code.gs (index.html cũng có: sửa thì sửa hết) - chỉ để xem trước, số cuối cùng do máy chủ tính
 function comboCalc(lines, promos) {
   const res = { total: 0, paid: 0, applied: [] }, units = {};
-  lines.forEach(l => { for (let i = 0; i < l.qty; i++) (units[l.g] = units[l.g] || []).push(l.price); });
+  lines.forEach(l => { if (l.cb) { res.paid += l.price * l.qty; return; } for (let i = 0; i < l.qty; i++) (units[l.g] = units[l.g] || []).push(l.price); });
   Object.keys(units).forEach(g => units[g].sort((a, b) => b - a));
   for (;;) {   // mỗi vòng áp 1 combo: combo nào bớt được nhiều nhất thì áp trước, lấy món giá cao trước
     let best = null;
@@ -447,7 +458,7 @@ function calc() {
   const doi = itemsKey(E.items) !== itemsKey(CUR.items), tam = E.items.reduce((s, i) => s + i.q * i.p, 0);
   if (!doi) { const tong = CUR.tong + E.ship - CUR.ship - (E.giam - tay(CUR)); return { doi, tam, km: CUR.km, hg: CUR.hg, pd: CUR.pd, tong: Math.max(tong, E.ship) }; }
   const prod = POS ? POS.products : [], grp = s => gkey((prod.find(p => p.sku === s) || {}).group);
-  const c = comboCalc(E.items.map(i => ({ g: grp(i.s), price: i.p, qty: i.q })), POS && POS.promos || []);
+  const c = comboCalc(E.items.map(i => ({ g: grp(i.s), price: i.p, qty: i.q, cb: !!comboSku(i.s) })), POS && POS.promos || []);
   const t = CUR.hang && POS && POS.loyalty && POS.loyalty.tiers.find(x => x.name === CUR.hang);
   const hg = t ? Math.round(Math.max(0, tam - c.total - c.paid) * t.pct / 100 + c.paid * t.comboPct / 100) : 0, pd = Math.min(CUR.pd, tam - c.total - hg);
   return { doi, tam, km: c.total, hg, pd, tong: Math.max(0, tam - c.total - hg - pd - E.giam) + E.ship };
@@ -500,10 +511,18 @@ function sum() {
   $('eErr').hidden = true; ARM = 0; $('eCancel').textContent = 'Hủy sửa';
   if (!$('eSave').dataset.busy) $('eSave').disabled = !E.items.length || !dirty();
 }
+let CB = null;   // combo đang chọn màu: { p, cs: [món 1, món 2...] }
+function drawCombo() {
+  const all = POS.products;
+  $('ePl').innerHTML = `<div class="cbx"><b>${esc(CB.p.name)}, ${money(CB.p.price)}</b>` + CB.p.combo.map((n, i) => `<p>${esc(n)}: <span>${CB.cs[i] ? esc(comboLabel(CB.cs[i], all)) : 'chưa chọn'}</span></p><div class="sts">` +
+    comboVars(n, all).map(v => `<button type="button" data-cs="${i}" data-v="${esc(v.sku)}" class="${CB.cs[i] === v ? 'on' : ''}"${v.track && v.stock <= 0 ? ' disabled' : ''}>${esc(comboLabel(v, all))}</button>`).join('') + '</div>').join('') +
+    `<div class="f2"><button type="button" class="btn" data-cs="back">Quay lại</button><button type="button" class="btn pri" data-cs="add"${CB.cs.every(Boolean) ? '' : ' disabled'}>Thêm combo</button></div></div>`;
+}
 function drawPick() {
+  CB = null;
   const bo = s => gkey(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd'), q = bo($('eQ').value).split(' ').filter(Boolean);
   const l = POS.products.filter(p => { const h = bo(p.name + ' ' + p.sku); return q.every(w => h.includes(w)); }).slice(0, 40);
-  $('ePl').innerHTML = l.map(p => `<button type="button" data-sku="${esc(p.sku)}"><span>${esc(p.name)}<small>${p.track ? (p.stock > 0 ? 'Còn ' + p.stock : 'Hết hàng') : ''}</small></span><b>${money(p.price)}</b></button>`).join('') || '<p class="none">Không tìm thấy sản phẩm</p>';
+  $('ePl').innerHTML = l.map(p => `<button type="button" data-sku="${esc(p.sku)}"><span>${esc(p.name)}<small>${isCombo(p) ? 'Chọn màu từng món' : p.track ? (p.stock > 0 ? 'Còn ' + p.stock : 'Hết hàng') : ''}</small></span><b>${money(p.price)}</b></button>`).join('') || '<p class="none">Không tìm thấy sản phẩm</p>';
 }
 function saveEdit() {
   const p = changes(), o = CUR, c = calc(), err = m => { $('eErr').textContent = m; $('eErr').hidden = false; };
@@ -533,8 +552,18 @@ $('oBox').addEventListener('click', e => {
   if (b.id === 'eSave') return saveEdit();
   if (b.id === 'eFull') { E.coc = calc().tong; $('oBox').querySelector('[data-m="coc"]').value = fmt(E.coc); return sum(); }
   if (b.id === 'eAdd') { const on = $('ePick').hidden; $('ePick').hidden = !on; b.textContent = on ? 'Đóng danh sách' : 'Thêm sản phẩm'; if (on) { drawPick(); $('eQ').focus(); } return; }
+  if (b.dataset.cs && CB) {
+    const all = POS.products, k = b.dataset.cs;
+    if (k === 'back') return drawPick();
+    if (k !== 'add') { CB.cs[+k] = all.find(v => v.sku === b.dataset.v); return drawCombo(); }
+    const p = CB.p, s = p.sku + ' [' + CB.cs.map(v => v.sku).join(' + ') + ']', have = E.items.find(i => i.s === s && !i.g && i.p === p.price);
+    if (have) have.q++; else E.items.push({ s, n: p.name + ' (' + comboText(CB.cs, all) + ')', q: 1, p: p.price, g: '' });
+    drawPick(); drawItems(); return toast('Đã thêm ' + p.name);
+  }
   if (b.dataset.sku) {
-    const p = POS.products.find(x => x.sku === b.dataset.sku), have = E.items.find(i => i.s === p.sku && !i.g && i.p === p.price);
+    const p = POS.products.find(x => x.sku === b.dataset.sku);
+    if (isCombo(p)) { CB = { p, cs: p.combo.map(n => { const v = comboVars(n, POS.products); return v.length === 1 ? v[0] : null; }) }; $('ePl').scrollTop = 0; return drawCombo(); }
+    const have = E.items.find(i => i.s === p.sku && !i.g && i.p === p.price);
     if (have) have.q++; else E.items.push({ s: p.sku, n: p.name, q: 1, p: p.price, g: '' });
     drawItems(); return toast('Đã thêm ' + p.name);
   }

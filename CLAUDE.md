@@ -31,7 +31,7 @@ SePay (biến động số dư VietinBank) → n8n (integrations/n8n) → Api.gs
 | `baocao.html` | Dashboard chủ shop trên GitHub, dùng PIN `ma_pin_chu` |
 | `bridge.js`, `config.js` | Cầu nối gọi API và link API |
 | `app.js`, `app.css`, `sw.js`, `manifest.webmanifest`, `icons/` | App màn hình chính (PWA): thanh tab, mở khi mạng yếu. Chỉ hiện khi mở từ icon. `app.js` còn có `LXQ`: hàng chờ sửa đơn (localStorage `sync_q`), màn hình đổi ngay rồi gửi `updateOrder` ngầm, tự gửi lại khi mất mạng / chuyển trang, báo qua sự kiện `lx-sync`. Thêm file giao diện mới thì thêm vào `SHELL` và tăng `CACHE` trong `sw.js` |
-| `apps-script/*.gs, *.html` | Mã nguồn Apps Script. Khớp bản đang chạy (phiên bản 28, 21:04 ngày 26/12/2026) |
+| `apps-script/*.gs, *.html` | Mã nguồn Apps Script. Khớp bản đang chạy (phiên bản 29, ngày 26/12/2026) |
 | `integrations/n8n/sepay-to-sheet.json` | Workflow v3: Webhook → HTTP gọi Apps Script → trả `{success:true}`. `<SEPAY_KEY>` và `<WEBHOOK_PATH>` là chỗ trống, điền trong n8n, không commit |
 | `integrations/chrome-extension/` | Extension MV3 (side panel + menu chuột phải) |
 
@@ -50,7 +50,7 @@ Code luôn đọc cột **theo tên tiêu đề**, không theo vị trí (xem `t
 
 | Tab | Cột chính |
 |---|---|
-| `SanPham` | SKU, Tên SP, Danh mục, Giá bán, Tồn kho, Ngừng bán, Ảnh, Mô tả. Cột thêm: Nhóm SP, Màu / Mẫu, Size / Quy cách. Các dòng cùng Nhóm SP gộp thành 1 thẻ có bộ chọn biến thể |
+| `SanPham` | SKU, Tên SP, Danh mục, Giá bán, Tồn kho, Ngừng bán, Ảnh, Mô tả. Cột thêm: Nhóm SP, Màu / Mẫu, Size / Quy cách. Các dòng cùng Nhóm SP gộp thành 1 thẻ có bộ chọn biến thể. **Combo món 1..3** (điền Nhóm SP của từng món) = sản phẩm combo, xem mục dưới |
 | `KhachHang` | Mã KH, Tên KH, SĐT, Địa chỉ, Kênh (kênh đầu tiên), Ngày tạo, Số đơn, Tổng chi tiêu (**không gồm ship**), Đơn gần nhất, Ghi chú, Hạng, Điểm |
 | `DonHang` | Mã đơn (`DHyyMMdd-NNN`), Ngày tạo, Mã KH, Tên KH, SĐT, Địa chỉ giao, Sản phẩm, Tạm tính, Giảm giá, Phí ship, Tổng, Đã cọc, Còn lại, Thanh toán, **Trạng thái**, **Ngày hẹn giao**, Ghi chú, Link bill, Kênh, Giảm KM, Khuyến mãi, Hạng, Giảm hạng, Điểm dùng, Giảm điểm, Điểm cộng, Cần cọc, **Trạng thái thanh toán**, Đã hoàn kho (TRUE = hủy trong app, hàng đã cộng lại kho; cột tự thêm ở lần hủy đầu tiên) |
 | `ChiTietDon` | Mã đơn, Ngày, SKU, Tên SP, SL, Đơn giá, Thành tiền, Ghi chú dòng |
@@ -58,6 +58,8 @@ Code luôn đọc cột **theo tên tiêu đề**, không theo vị trí (xem `t
 | `HangThanhVien` | Hạng, Chi tiêu 12 tháng từ, Giảm %, Giảm tối đa trên hàng combo %, Ghi chú |
 | `CauHinh` | Khoá / giá trị, xem `CONFIG_DEFAULT`. Có `ma_pin` (nhân viên), `ma_pin_chu` (chủ), thông tin ngân hàng, cấu hình loyalty |
 | `ThanhToan` | Sổ thu từ SePay: Thời gian, Mã GD SePay (dùng để chống trùng), Mã đơn, Số tiền, Nội dung CK, Ngân hàng, Kết quả |
+
+**Sản phẩm combo:** tạo đơn thì chọn màu từng món, đơn và bill chỉ 1 dòng `Combo … (Túi pouch Hồng, Ví vải mini Nâu sao)`, giá = Giá bán của dòng combo. Món đã chọn nằm trong cột SKU của `ChiTietDon`: `COMBO - TUIVI [TUI01-XS-HONG + VI01-NS]` (`comboSku_`, `comboParts_`, `comboName_`). Kho trừ / hoàn ở từng món (`addQty_`), không đụng Tồn kho của dòng combo. Báo cáo gộp mọi cách phối màu về 1 combo (`rpCombo_`). Khác với combo tự áp ở tab `KhuyenMai` (chọn lẻ từng món, app tự giảm giá), hai kiểu không giảm chồng nhau.
 
 Hai cột trạng thái tách riêng, **không gộp**:
 - **Trạng thái** (tiến độ đơn): Chờ xác nhận → Đang may → Sẵn sàng giao → Đã giao / Đã hủy. Lịch giao đọc cột này.
@@ -93,7 +95,7 @@ Hai file đang **lệch nhau một chút**. Khi sửa tính năng dùng chung th
 ## Triển khai
 
 - **GitHub Pages:** push lên `main` là có hiệu lực sau khoảng 1–2 phút. Repo: `hyo4402/lamxuong-possystem`.
-- **Apps Script:** dán code vào trình chỉnh sửa (hoặc dùng `clasp push` với Script ID ở trên), rồi vào **Triển khai → Quản lý tùy chọn triển khai → ✏️ → Phiên bản mới → Triển khai**. Hiện đang là phiên bản 28.
+- **Apps Script:** dán code vào trình chỉnh sửa (hoặc dùng `clasp push` với Script ID ở trên), rồi vào **Triển khai → Quản lý tùy chọn triển khai → ✏️ → Phiên bản mới → Triển khai**. Hiện đang là phiên bản 29.
 - Kiểm tra API trực tiếp từ trình duyệt bằng lệnh sau (cần PIN):
   `fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({fn,args,pin})})`
 

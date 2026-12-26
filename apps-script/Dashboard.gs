@@ -108,7 +108,7 @@ function dashData_(fromStr, toStr) {
   const low = [];
   sp.rows.forEach(function (r) {
     const st = r[c['Tồn kho']];
-    if (!String(r[c['SKU']]).trim() || isTrue_(r[c['Ngừng bán']]) || st === '' || st == null || !isFinite(Number(st))) return;
+    if (!String(r[c['SKU']]).trim() || isTrue_(r[c['Ngừng bán']]) || comboNeed_(sp, r).length || st === '' || st == null || !isFinite(Number(st))) return;
     if (Number(st) <= LOW_STOCK) low.push({ name: spName_(sp, r), stock: Number(st) });
   });
   low.sort(function (a, b) { return a.stock - b.stock; });
