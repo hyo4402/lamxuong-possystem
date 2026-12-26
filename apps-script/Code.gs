@@ -485,11 +485,16 @@ function cells_(rows) { return rows.map(function (r) { return r.map(cell_); }); 
 
 function append_(t, rows) {
   if (!rows.length) return 0;
-  const sh = t.sh;
-  const start = sh.getLastRow() + 1;
-  const need = start + rows.length - 1 - sh.getMaxRows();
-  if (need > 0) sh.insertRowsAfter(sh.getMaxRows(), need + 50);
-  sh.getRange(start, 1, rows.length, rows[0].length).setValues(cells_(rows));
+  // Không hỏi lại Sheet dòng cuối ở đâu: đọc sau khi ghi buộc Google tính lại cả Sheet, mỗi lần mất gần nửa giây
+  const start = t.rows.length + 2;
+  let range;
+  try { range = t.sh.getRange(start, 1, rows.length, rows[0].length); }
+  catch (e) {   // hết dòng trống
+    t.sh.insertRowsAfter(t.sh.getMaxRows(), rows.length + 50);
+    range = t.sh.getRange(start, 1, rows.length, rows[0].length);
+  }
+  range.setValues(cells_(rows));
+  t.rows = t.rows.concat(rows);
   return start;   // dòng đầu tiên vừa ghi
 }
 
@@ -795,6 +800,8 @@ function createOrder(p, pin) {
     const after = { s: before.s + goods - giam, p: before.p - loy.used + earn };
     const newTier = sdt ? tierOf_(tiers, after.s).name : '';
 
+    const ct = table_(ss, 'CT');   // đọc hết các tab trước, từ đây trở xuống chỉ ghi
+
     // ---- Khách hàng
     let ten = String(cus.ten || '').trim(), dc = String(cus.dc || '').trim(), maKH = '';
     const kenh = String(cus.kenh || '').trim();
@@ -827,7 +834,6 @@ function createOrder(p, pin) {
     }
 
     // ---- Đơn hàng
-    const ct = table_(ss, 'CT');
     const orderId = nextOrderId_(dh, now, ct);
     let hen = '';
     if (p.hen) {
@@ -1169,6 +1175,9 @@ function updateOrder(ma, p, pin) {
       });
     }
 
+    let _h = null;
+    const hangs = function () { return _h || (_h = tiers_(ss)); };
+
     // ---- Tiền
     const giamCu = cu.giam - cu.km - cu.hg - cu.pd;
     const ship = has('ship') ? tien('ship', 'Phí ship') : cu.ship;
@@ -1176,7 +1185,7 @@ function updateOrder(ma, p, pin) {
     if (doiMon) {
       const tam = lines.reduce(function (s, l) { return s + l.a; }, 0);
       const km = comboCalc_(lines.map(function (l) { return { g: l.grp, price: l.p, qty: l.q }; }), promos_(ss));
-      const hang = cu.hang ? tiers_(ss).filter(function (t) { return t.name === cu.hang; })[0] : null;
+      const hang = cu.hang ? hangs().filter(function (t) { return t.name === cu.hang; })[0] : null;
       const hg = hang ? loyaltyCalc_(tam - km.total, km.paid, hang, 0, 0, loyCfg_(cfg)).tierDisc : 0;
       const pd = Math.min(cu.pd, tam - km.total - hg);
       giam = Math.min(Math.max(giam, 0), tam - km.total - hg - pd);
@@ -1203,6 +1212,11 @@ function updateOrder(ma, p, pin) {
     }
     const doiHang = doiMon || has('giam');   // tiền hàng đổi thì điểm và chi tiêu của khách đổi theo
     if (doiHang || sdt !== cu.sdt) set('Điểm cộng', sdt ? Math.max(0, Math.floor((tong - ship) / loyCfg_(cfg).per)) : 0);
+
+    // Đọc hồ sơ khách ngay từ đây: từ dưới này trở đi chỉ ghi
+    const doiKhach = doiHang || has('sdt') || has('ten') || has('dc') || (st === HUY) !== (cu.st === HUY);
+    const kh = doiKhach && (sdt || cu.sdt) ? table_(ss, 'KH') : null;
+    if (kh) hangs();
 
     // ---- Kho: phần đang giữ trước và sau khi sửa
     if (doiKho && isTrue_(cfg.tru_ton_kho)) {
@@ -1231,18 +1245,17 @@ function updateOrder(ma, p, pin) {
       append_(ct, rows.slice(ctAll.length));
       ctAll.slice(rows.length).reverse().forEach(function (l) { ct.sh.deleteRow(l.i + 2); });   // xoá từ dưới lên để không lệch dòng
     }
-    SpreadsheetApp.flush();
-    if (hen) ensureDates_(dh, ri + 2, { 'Ngày hẹn giao': hen });
 
     // ---- Khách hàng
-    if (doiHang || has('sdt') || has('ten') || has('dc') || (st === 'Đã hủy') !== (cu.st === 'Đã hủy')) {
-      const maKH = syncCustomer_(ss, dh, sdt, r, cu);
+    if (kh) {
+      const maKH = syncCustomer_(kh, hangs(), dh, sdt, r, cu);
       if (sdt !== cu.sdt) {
         dh.sh.getRange(ri + 2, c['Mã KH'] + 1).setValue(maKH);
-        if (cu.sdt) syncCustomer_(ss, dh, cu.sdt, null, cu);
+        if (cu.sdt) syncCustomer_(kh, hangs(), dh, cu.sdt, null, cu);
       }
-      SpreadsheetApp.flush();
     }
+    SpreadsheetApp.flush();
+    if (hen) ensureDates_(dh, ri + 2, { 'Ngày hẹn giao': hen });
     const kq = orderView_(dh, r, lines.map(function (l) { return { s: l.s, n: l.n, q: l.q, p: l.p, a: l.a, g: l.g, t: 0 }; }));
     if (!ct) kq.items = null;
     return kq;
@@ -1262,9 +1275,9 @@ function optCol_(t, h) {
  * Tính lại 1 khách từ DonHang (số đơn, chi tiêu, đơn gần nhất, hạng, điểm). dh.rows phải là dữ liệu sau khi sửa.
  * r = dòng đơn vừa sửa: khách chưa có thì tạo mới; tên / địa chỉ trong hồ sơ còn giống đơn cũ thì sửa theo. Trả về Mã KH.
  */
-function syncCustomer_(ss, dh, sdt, r, cu) {
+function syncCustomer_(kh, hangs, dh, sdt, r, cu) {
   if (!sdt) return '';
-  const kh = table_(ss, 'KH'), k = kh.col, c = dh.col, a = { n: 0, s: 0, last: null };
+  const k = kh.col, c = dh.col, a = { n: 0, s: 0, last: null };
   dh.rows.forEach(function (x) {
     if (normPhone_(x[c['SĐT']]) !== sdt || !String(x[c['Mã đơn']]).trim() || String(x[c['Trạng thái']]).trim() === 'Đã hủy') return;
     a.n++; a.s += (Number(x[c['Tổng']]) || 0) - (Number(x[c['Phí ship']]) || 0);
@@ -1272,7 +1285,7 @@ function syncCustomer_(ss, dh, sdt, r, cu) {
     if (d instanceof Date && (!a.last || d > a.last)) a.last = d;
   });
   const loy = loyaltyMap_(dh, new Date(), sdt)[sdt] || { s: 0, p: 0 };
-  const v = { 'Số đơn': a.n, 'Tổng chi tiêu': a.s, 'Hạng': tierOf_(tiers_(ss), loy.s).name, 'Điểm': loy.p };
+  const v = { 'Số đơn': a.n, 'Tổng chi tiêu': a.s, 'Hạng': tierOf_(hangs, loy.s).name, 'Điểm': loy.p };
   if (a.last) v['Đơn gần nhất'] = a.last;
   const i = kh.rows.findIndex(function (x) { return normPhone_(x[k['SĐT']]) === sdt; });
   const ten = r ? String(r[c['Tên KH']]).trim() : '', dc = r ? String(r[c['Địa chỉ giao']]).trim() : '';
