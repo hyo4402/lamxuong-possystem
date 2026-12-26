@@ -31,7 +31,7 @@ SePay (biến động số dư VietinBank) → n8n (integrations/n8n) → Api.gs
 | `baocao.html` | Dashboard chủ shop trên GitHub, dùng PIN `ma_pin_chu` |
 | `bridge.js`, `config.js` | Cầu nối gọi API và link API |
 | `app.js`, `app.css`, `sw.js`, `manifest.webmanifest`, `icons/` | App màn hình chính (PWA): thanh tab, mở khi mạng yếu. Chỉ hiện khi mở từ icon. Thêm file giao diện mới thì thêm vào `SHELL` và tăng `CACHE` trong `sw.js` |
-| `apps-script/*.gs, *.html` | Mã nguồn Apps Script. `updateOrder` trong `Code.gs` và `Api.gs` (26/12/2026) **chưa triển khai** |
+| `apps-script/*.gs, *.html` | Mã nguồn Apps Script. Khớp bản đang chạy (phiên bản 24, 11:24 ngày 26/12/2026) |
 | `integrations/n8n/sepay-to-sheet.json` | Workflow v3: Webhook → HTTP gọi Apps Script → trả `{success:true}`. `<SEPAY_KEY>` và `<WEBHOOK_PATH>` là chỗ trống, điền trong n8n, không commit |
 | `integrations/chrome-extension/` | Extension MV3 (side panel + menu chuột phải) |
 
@@ -92,7 +92,7 @@ Hai file đang **lệch nhau một chút**. Khi sửa tính năng dùng chung th
 ## Triển khai
 
 - **GitHub Pages:** push lên `main` là có hiệu lực sau khoảng 1–2 phút. Repo: `hyo4402/lamxuong-possystem`.
-- **Apps Script:** dán code vào trình chỉnh sửa (hoặc dùng `clasp push` với Script ID ở trên), rồi vào **Triển khai → Quản lý tùy chọn triển khai → ✏️ → Phiên bản mới → Triển khai**. Hiện đang là phiên bản 22.
+- **Apps Script:** dán code vào trình chỉnh sửa (hoặc dùng `clasp push` với Script ID ở trên), rồi vào **Triển khai → Quản lý tùy chọn triển khai → ✏️ → Phiên bản mới → Triển khai**. Hiện đang là phiên bản 24.
 - Kiểm tra API trực tiếp từ trình duyệt bằng lệnh sau (cần PIN):
   `fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({fn,args,pin})})`
 
