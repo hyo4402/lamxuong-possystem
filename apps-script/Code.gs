@@ -1292,7 +1292,7 @@ function updateOrder(ma, p, pin) {
       });
       rows.slice(0, ctAll.length).forEach(function (x, i) { ct.sh.getRange(ctAll[i].i + 2, 1, 1, x.length).setValues(cells_([x])); });
       append_(ct, rows.slice(ctAll.length));
-      ctAll.slice(rows.length).reverse().forEach(function (l) { ct.sh.deleteRow(l.i + 2); });   // xoá từ dưới lên để không lệch dòng
+      deleteRows_(ss, ct, ctAll.slice(rows.length).map(function (l) { return l.i + 2; }), ma, rows.length);
     }
 
     // ---- Khách hàng
@@ -1344,11 +1344,43 @@ function deleteOrder(ma, pin) {
     }
     dh.rows.splice(ri, 1);
     if (cu.sdt) syncCustomer_(kh, hangs, dh, cu.sdt, null, cu);
-    ctAll.slice().reverse().forEach(function (l) { ct.sh.deleteRow(l.i + 2); });   // từ dưới lên để không lệch dòng
-    dh.sh.deleteRow(ri + 2);
-    SpreadsheetApp.flush();
+    deleteRows_(ss, ct, ctAll.map(function (l) { return l.i + 2; }), ma, 0);
+    deleteRows_(ss, dh, [ri + 2], ma, 0);
     return { ma: ma, xoa: true };
   } finally { lock.releaseLock(); }
+}
+
+/**
+ * Xoá các dòng của đơn ma trong tab t, xong phải còn đúng `con` dòng.
+ * Dòng đang bị bộ lọc ẩn thì sh.deleteRow() KHÔNG xoá và cũng không báo lỗi -> xoá qua Sheets API, đếm lại, còn sót thì xoá trắng dòng.
+ * Mỗi đường (API / SpreadsheetApp) tự đọc lại bằng chính nó: đọc chéo có thể gặp dữ liệu cũ rồi xoá trắng nhầm đơn khác.
+ */
+function deleteRows_(ss, t, rows, ma, con) {
+  if (!rows.length) return;
+  rows = rows.slice().sort(function (a, b) { return b - a; });   // từ dưới lên để không lệch dòng
+  SpreadsheetApp.flush();
+  const id = ss.getId(), ten = t.sh.getName(), cot = t.col['Mã đơn'];
+  const sot = function (v) {   // số dòng còn mang mã này, ngoài `con` dòng được giữ
+    const out = [];
+    v.forEach(function (r, i) { if (String(r[cot] === undefined ? '' : r[cot]).trim() === ma) out.push(i + 1); });
+    return out.slice(con);
+  };
+  let api = false;
+  try {
+    const gid = t.sh.getSheetId();
+    Sheets.Spreadsheets.batchUpdate({ requests: rows.map(function (n) {
+      return { deleteDimension: { range: { sheetId: gid, dimension: 'ROWS', startIndex: n - 1, endIndex: n } } };
+    }) }, id);
+    api = true;
+  } catch (e) { console.warn('Xoá qua Sheets API không được: ' + e.message); }
+
+  const doc = api ? function () { return Sheets.Spreadsheets.Values.get(id, ten).values || []; } : function () { return t.sh.getDataRange().getValues(); };
+  if (!api) { rows.forEach(function (n) { t.sh.deleteRow(n); }); SpreadsheetApp.flush(); }
+  const con_ = sot(doc());
+  if (!con_.length) return;
+  if (api) Sheets.Spreadsheets.Values.batchClear({ ranges: con_.map(function (n) { return ten + '!' + n + ':' + n; }) }, id);
+  else { con_.forEach(function (n) { t.sh.getRange(n, 1, 1, t.headers.length).setValues([t.headers.map(function () { return ''; })]); }); SpreadsheetApp.flush(); }
+  if (sot(doc()).length) throw new Error('Chưa xóa được dòng của đơn ' + ma + ' trên Sheet, tắt bộ lọc rồi thử lại');
 }
 
 // Thêm cột tuỳ chọn vào cuối tab nếu Sheet chưa có

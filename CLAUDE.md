@@ -19,7 +19,7 @@ SePay (biến động số dư VietinBank) → n8n (integrations/n8n) → Api.gs
 - **Link API (/exec)** nằm trong `config.js` (`API_URL`) và trong workflow n8n. Một deployment duy nhất, ID bắt đầu `AKfycbyErEt7…`, cấu hình "Thực thi: Tôi, Ai có quyền: Bất kỳ ai". Cập nhật code thì **sửa deployment này → Phiên bản mới**, không tạo deployment mới, vì làm vậy sẽ đổi link.
 - **Script ID:** `1nc0DbHJgxAYAaX33Py-ZYPvOOZfrUwFmcICbXjYGtpHreLFlkmX63N_o`
 - **Spreadsheet ID:** không ghi ở đây vì repo công khai. Xem trên thanh địa chỉ khi mở Sheet.
-- **Múi giờ:** Sheet và script đều là `Asia/Ho_Chi_Minh` (hằng `TZ`). Ngày hẹn giao phải tạo bằng `Utilities.parseDate(..., TZ, 'yyyy-MM-dd')`, **không dùng** `new Date(y,m,d)`. Bản cũ dùng cách này và bị lệch 1 ngày. **Ghi ngày vào Sheet phải qua `cell_()`** (đổi Date thành số): khi `DonHang` đang bật bộ lọc, ô ghi bằng Date bị trống còn ô số vẫn lưu được. Đã tái hiện trên Sheet nháp. Đối chiếu lịch sử phiên bản ngày 23–25/12/2026: đơn lưu lúc bật lọc thì mất ngày, lúc tắt lọc thì đủ. Nghi vấn cũ về `setSpreadsheetTimeZone` là sai.
+- **Múi giờ:** Sheet và script đều là `Asia/Ho_Chi_Minh` (hằng `TZ`). Ngày hẹn giao phải tạo bằng `Utilities.parseDate(..., TZ, 'yyyy-MM-dd')`, **không dùng** `new Date(y,m,d)`. Bản cũ dùng cách này và bị lệch 1 ngày. **Ghi ngày vào Sheet phải qua `cell_()`** (đổi Date thành số): khi `DonHang` đang bật bộ lọc, ô ghi bằng Date bị trống còn ô số vẫn lưu được. Đã tái hiện trên Sheet nháp. Đối chiếu lịch sử phiên bản ngày 23–25/12/2026: đơn lưu lúc bật lọc thì mất ngày, lúc tắt lọc thì đủ. Nghi vấn cũ về `setSpreadsheetTimeZone` là sai. **Xóa dòng phải qua `deleteRows_()`**: `sh.deleteRow()` âm thầm không làm gì nếu dòng đang bị bộ lọc ẩn (đã tái hiện 26/12/2026).
 
 ## Cấu trúc thư mục
 
