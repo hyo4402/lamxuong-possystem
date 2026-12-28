@@ -48,6 +48,11 @@ function sheet(title, html, foot = '', id = 'x') {
 }
 function closeSheet() { O.innerHTML = ''; modal = ''; V.inert = false; SEL = null; }
 const confirmBox = (title, copy, act, label, no = 'Quay lại') => sheet(title, `<p>${copy}</p>`, `<div class="two">${b(no, 'close')}${b(label, act, 'primary red')}</div>`);
+/* Menu dưới có ở mọi màn (trừ lúc nhập PIN), để không lúc hiện lúc mất */
+function trang() {
+  const h = PAGES[route](); if (route === 'pin' || h.includes('<nav>')) return h;
+  return h + nav(['gio', 'them-mon', 'tao-don'].includes(route) ? 0 : route !== 'bill' && CAL.includes(BACK) ? 1 : 2);
+}
 function go(r, rep = false) {
   const h = '#/' + r;
   if (location.hash !== h) history[rep ? 'replaceState' : 'pushState']({}, '', h);
@@ -61,13 +66,13 @@ function render(r) {
   if (route === 'sua-don' && !(E && E.ma === arg) && !startEdit(arg)) route = 'don-hang';
   if (route === 'them-mon' && !E) route = 'tao-don';
   if (!['sua-don', 'them-mon'].includes(route)) E = null;
-  V.innerHTML = PAGES[route]();
+  V.innerHTML = trang(); fit();
   if (AFTER[route]) AFTER[route]();
 }
 function again(nen) {   // vẽ lại, giữ chỗ đang cuộn. nen = tải ngầm xong: đang gõ thì để yên
   if (nen && V.contains(document.activeElement) && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) && document.activeElement.type !== 'search') return;
   const m = $('main'), y = m ? m.scrollTop : 0, h = $('.chips'), x = h ? h.scrollLeft : 0;
-  V.innerHTML = PAGES[route](); if (AFTER[route]) AFTER[route]();
+  V.innerHTML = trang(); if (AFTER[route]) AFTER[route]();
   if ($('main')) $('main').scrollTop = y; if ($('.chips')) $('.chips').scrollLeft = x;
 }
 window.addEventListener('popstate', () => render());

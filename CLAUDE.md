@@ -38,6 +38,7 @@ SePay (biến động số dư VietinBank) → n8n (integrations/n8n) → Api.gs
 ### App chính (`moi/`)
 
 Từ 28/12/2026 đây là app chính. `index.html`, `lich.html`, `don.html`, `baocao.html` ở gốc là giao diện cũ, mở thẳng thì tự chuyển sang `moi/#/…`; chỉ còn chạy trong khung của tiện ích Chrome (nó đọc các ô `#sdt`, `#cart`… của `index.html`) hoặc khi mở kèm `?cu`. Quay lại app cũ: bỏ đoạn script đầu 4 file đó rồi tăng `CACHE` ở `sw.js`. Một trang duy nhất, chuyển màn bằng `#/…`. `loi.js` = dữ liệu + tính tiền (phải khớp `Code.gs`), `man.js` = các màn, `bill.js` = bill + QR, `baocao.js` = báo cáo, `chay.js` = nút bấm + khởi động, `kieu.css`, `sw.js` riêng (sửa file nào thì tăng `moi-v…`). Dùng chung `config.js`, `bridge.js`, máy chủ, PIN và `orders_cache` / `pos_cache` / `sync_q` với app cũ; đơn nháp lưu riêng ở `moi_draft`.
+- Chiều cao khung app do `fit()` đo từ `visualViewport`, **đừng dùng `100dvh`** trên điện thoại: máy Samsung của chủ shop bị đẩy nút Lưu ra ngoài màn hình (28/12/2026). Menu dưới hiện ở mọi màn.
 - Màu trong nút chọn chỉ là chữ từ cột Màu / Mẫu, không vẽ chấm màu. Ảnh của màu chỉ dùng khi màu đó có ảnh riêng (`ownImg`).
 - `comboCalc`, `loyaltyCalc`, `readQuick`, QR có bản sao trong `moi/`: sửa ở app cũ hay `Code.gs` thì sửa cả đây.
 

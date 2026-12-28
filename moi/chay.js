@@ -3,7 +3,7 @@ const PAGES = { 'tao-don': pShop, 'them-mon': pShop, gio: pReview, 'sua-don': pR
 const AFTER = { bill: afterBill, 'bao-cao': () => { if (DPIN && !(DD && DWANT === rangeOf().join('|') && Date.now() - DAT < 60000)) { DAT = Date.now(); loadReport(); } } };
 let DAT = 0;
 const ACT = {
-  nav(r) { E = null; if (r === 'lich') LATE = false; go(r); },
+  nav(r) { if (E && Object.keys(changes()).length) return confirmBox('Bỏ các thay đổi?', 'Bạn đang sửa đơn mà chưa lưu.', 'leave:' + r, 'Bỏ', 'Sửa tiếp'); ACT.leave(r); }, leave(r) { E = null; if (r === 'lich') LATE = false; go(r); },
   go(r, x) { go(r); }, close: closeSheet, quick, parse() { const t = $('#raw').value.trim(); if (!t) return $('#raw').focus(); fillQuick(t); },
   review() { go(E ? 'sua-don/' + E.ma : 'gio'); }, more() { go(E ? 'them-mon' : 'tao-don'); },
   // sản phẩm
@@ -24,7 +24,7 @@ const ACT = {
   pct(n) { if (!D.mode) D.mode = 'req'; D.pct = +n; if (!+n) D.coc = 0; keep(); again(); if (!+n) $('[data-field="coc"]').focus(); },
   full() { E.coc = calcEdit(E, E.goc).tong; again(); },
   save() { save(); }, saveNoDate() { save(true); }, pickDate() { closeSheet(); const e = $('[data-field="hen"]'); e.scrollIntoView({ block: 'center' }); e.focus(); try { e.showPicker(); } catch (x) {} },
-  reset() { confirmBox('Làm lại từ đầu?', 'Các món và thông tin đang nhập sẽ bị xóa.', 'fresh', 'Xóa hết'); }, fresh() { D = newDraft(); NOTICE = CUS = ''; QS++; LK++; LS.del('moi_draft'); go('tao-don'); },
+  reset() { if (!D.items.length && !D.sdt && !D.ten && !D.dc && !D.note) return ACT.fresh(); confirmBox('Làm lại từ đầu?', 'Các món và thông tin đang nhập sẽ bị xóa.', 'fresh', 'Xóa hết'); }, fresh() { D = newDraft(); NOTICE = CUS = ''; QS++; LK++; LS.del('moi_draft'); go('tao-don'); },
   // đơn
   detail(ma) { BACK = route; go('chi-tiet/' + ma); }, next(ma) { const o = findOrder(ma), i = STS.indexOf(o.st); if (i > -1 && i < 3) setStatus(ma, STS[i + 1]); },
   undo() { const u = UNDO; UNDO = null; if (u) setStatus(u.ma, u.st, true); },
@@ -89,6 +89,18 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && modal) clo
 let TX = 0, TY = 0;
 document.addEventListener('touchstart', e => { TX = e.touches[0].clientX; TY = e.touches[0].clientY; }, { passive: true });
 document.addEventListener('touchend', e => { if (!CAL.includes(route) || !e.target.closest('.top')) return; const x = e.changedTouches[0].clientX - TX, y = e.changedTouches[0].clientY - TY; if (Math.abs(x) > 50 && Math.abs(x) > Math.abs(y) * 1.5) ACT.move(x < 0 ? 1 : -1); }, { passive: true });
+
+/* Khung app cao đúng bằng phần màn hình đang nhìn thấy, kể cả lúc bàn phím mở */
+function fit() {
+  const v = window.visualViewport; if (!v || Math.abs(v.scale - 1) > 0.01) return;
+  const r = document.documentElement, cao = Math.min(v.height, window.innerHeight, r.clientHeight || 1e4), go = /^(INPUT|TEXTAREA)$/.test((document.activeElement || {}).tagName || ''), cu = r.classList.contains('kb'), kb = go && screen.height - cao > screen.height * 0.3;
+  r.style.setProperty('--vh', cao + 'px'); r.style.setProperty('--vt', v.offsetTop + 'px'); r.classList.toggle('kb', kb);
+  if (kb && !cu) setTimeout(() => { const e = document.activeElement; if (e && e.dataset && e.dataset.field) e.scrollIntoView({ block: 'center' }); }, 60);
+}
+if (window.visualViewport) ['resize', 'scroll'].forEach(k => visualViewport.addEventListener(k, fit));
+['resize', 'orientationchange', 'pageshow', 'focusin', 'focusout'].forEach(k => window.addEventListener(k, () => { fit(); setTimeout(fit, 350); }));
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { fit(); setTimeout(fit, 350); } });
+fit(); [100, 600, 1500].forEach(t => setTimeout(fit, t));   // lúc mới mở, vài máy báo sai chiều cao trong chốc lát
 
 (async function boot() {
   const p = LS.get('pos_cache', null), o = LS.get('orders_cache', null);
