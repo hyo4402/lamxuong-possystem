@@ -40,18 +40,18 @@
   .dow { background: #faf8f4; color: var(--muted); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; padding: 6px 8px; height: 28px; }
   .grid .head-row { display: contents; }
   .dow { position: sticky; top: 0; z-index: 1; }
-  .day { background: var(--surface); padding: 6px; display: flex; flex-direction: column; gap: 3px; min-height: 86px; overflow: hidden; cursor: pointer; position: relative; }
+  .day { background: var(--surface); padding: 4px 5px; display: flex; flex-direction: column; gap: 3px; min-height: 86px; overflow: hidden; cursor: pointer; position: relative; }
   .day:hover { background: #fcfbf8; }
   .day.other { background: #faf9f6; }
   .day.other .dn { color: #b8bdb9; }
   .day.sel { box-shadow: inset 0 0 0 2px var(--accent); }
   .dhead { display: flex; align-items: center; justify-content: space-between; }
-  .dn { font-weight: 600; font-size: 12px; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 50%; }
+  .dn { font-weight: 600; font-size: 12px; width: 20px; height: 20px; display: grid; place-items: center; border-radius: 50%; }
   .day.today .dn { background: var(--accent); color: #fff; }
   .cnt { font-size: 11px; color: var(--muted); }
   .chips { flex: 1; display: flex; flex-direction: column; gap: 2px; min-height: 0; overflow: hidden; }
-  .chip { font-size: 11.5px; padding: 2px 6px; border-radius: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-left: 3px solid; }
-  .more { font-size: 11px; color: var(--muted); padding-left: 4px; }
+  .chip { flex: none; font-size: 11.5px; line-height: 1.3; padding: 1px 6px; border-radius: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-left: 3px solid; }
+  .more { flex: none; line-height: 1.25; font-size: 11px; color: var(--muted); padding-left: 4px; }
   .s-wait { background: var(--st-wait-bg); border-color: var(--st-wait); }
   .s-make { background: var(--st-make-bg); border-color: var(--st-make); }
   .s-ready { background: var(--st-ready-bg); border-color: var(--st-ready); }
@@ -362,9 +362,11 @@ function render() {
   g.innerHTML = h;
   // chip nào bị khuất thì hiện "+n đơn nữa"
   g.querySelectorAll('.chips').forEach(box => {
-    const chips = [...box.children]; let hidden = 0;
-    chips.forEach(ch => { if (ch.offsetTop + ch.offsetHeight > box.clientHeight + 1) { ch.style.display = 'none'; hidden++; } });
-    if (hidden) { const last = chips.filter(c => c.style.display !== 'none').pop(); if (last) { last.style.display = 'none'; hidden++; } box.insertAdjacentHTML('beforeend', '<div class="more">+' + hidden + ' đơn nữa</div>'); }
+    const vua = () => box.scrollHeight <= box.clientHeight + 1, chips = [...box.children];
+    if (vua()) return;
+    const more = document.createElement('div'); more.className = 'more'; box.appendChild(more);
+    let n = chips.length;
+    do { chips[--n].style.display = 'none'; more.textContent = '+' + (chips.length - n) + ' đơn nữa'; } while (n > 1 && !vua());   // luôn chừa lại ít nhất 1 tên
   });
   stats(); side();
   if (!SCROLLED && g.querySelector('.today')) { SCROLLED = true; g.querySelector('.today').scrollIntoView({ block: 'nearest' }); }   // màn thấp thì vẫn thấy hôm nay
