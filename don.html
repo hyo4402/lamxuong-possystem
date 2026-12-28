@@ -366,7 +366,7 @@ function putOrder(o) {   // thay đơn trong danh sách và trong dữ liệu l�
     const s = JSON.parse(localStorage.getItem('sched_cache') || 'null');
     if (s && Array.isArray(s.d)) {
       s.d = s.d.filter(x => x.ma !== o.ma); s.stale = true;
-      if (o.hen && o.st !== 'Đã hủy') s.d.push({ ma: o.ma, hen: o.hen, st: o.st, ten: o.ten, sdt: o.sdt, dc: o.dc, sp: o.items.map(l => l.n + ' x' + l.q + (l.g ? ' (' + l.g + ')' : '')).join('; '), tong: o.tong, conlai: o.conlai, tt: o.tt, kenh: o.kenh, note: o.note });
+      if (o.hen && o.st !== 'Đã hủy') s.d.push({ ma: o.ma, hen: o.hen, st: o.st, ten: o.ten, sdt: o.sdt, dc: o.dc, sp: o.items.map(l => l.n + ' x' + l.q + (l.g ? ' (' + l.g + ')' : '')).join('; '), tong: o.tong, conlai: o.conlai, tt: o.tt, kenh: o.kenh, note: o.note, tam: o.tam, giam: o.giam, ship: o.ship, coc: o.coc, items: o.items });
       localStorage.setItem('sched_cache', JSON.stringify(s));
     }
   } catch (e) {}

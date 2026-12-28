@@ -1112,15 +1112,16 @@ function syncImages() {
 
 /* ---------- LỊCH GIAO HÀNG (menu 🧾 Đơn hàng > 📅 Lịch giao hàng) ---------- */
 function openLichGiao() {
-  const html = HtmlService.createHtmlOutputFromFile('LichGiao').setWidth(1000).setHeight(560);
+  const html = HtmlService.createHtmlOutputFromFile('LichGiao').setWidth(1240).setHeight(700);
   SpreadsheetApp.getUi().showModalDialog(html, 'Lịch giao hàng');
 }
 
 /** Các đơn có ngày hẹn giao (bỏ đơn đã huỷ), cho màn hình lịch. */
 function getSchedule() {
   const ss = ss_();
-  preload_(ss, ['DH']);
-  const dh = table_(ss, 'DH'), c = dh.col;
+  preload_(ss, ['DH', 'CT']);
+  const dh = table_(ss, 'DH'), c = dh.col, lines = {};
+  ctLines_(table_(ss, 'CT')).forEach(function (l) { (lines[l.ma] = lines[l.ma] || []).push(l); });
   const val = (r, k) => (c[k] === undefined ? '' : r[c[k]]);
   const out = [];
   dh.rows.forEach(function (r) {
@@ -1130,7 +1131,9 @@ function getSchedule() {
       ma: String(val(r, 'Mã đơn')).trim(), hen: Utilities.formatDate(hen, TZ, 'yyyy-MM-dd'), st: st || 'Chờ xác nhận',
       ten: String(val(r, 'Tên KH') || ''), sdt: normPhone_(val(r, 'SĐT')), dc: String(val(r, 'Địa chỉ giao') || ''),
       sp: String(val(r, 'Sản phẩm') || ''), tong: Number(val(r, 'Tổng')) || 0, conlai: Number(val(r, 'Còn lại')) || 0,
-      tt: String(val(r, 'Thanh toán') || ''), kenh: String(val(r, 'Kênh') || ''), note: String(val(r, 'Ghi chú') || '')
+      tt: String(val(r, 'Thanh toán') || ''), kenh: String(val(r, 'Kênh') || ''), note: String(val(r, 'Ghi chú') || ''),
+      tam: Number(val(r, 'Tạm tính')) || 0, giam: Number(val(r, 'Giảm giá')) || 0, ship: Number(val(r, 'Phí ship')) || 0, coc: Number(val(r, 'Đã cọc')) || 0,
+      items: orderLines_(lines[String(val(r, 'Mã đơn')).trim()] || [], Number(val(r, 'Tạm tính')) || 0).map(function (l) { return { n: l.n, q: l.q, p: l.p, a: l.a, g: l.g }; })
     });
   });
   return out;
