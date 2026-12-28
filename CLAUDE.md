@@ -35,6 +35,12 @@ SePay (biến động số dư VietinBank) → n8n (integrations/n8n) → Api.gs
 | `integrations/n8n/sepay-to-sheet.json` | Workflow v3: Webhook → HTTP gọi Apps Script → trả `{success:true}`. `<SEPAY_KEY>` và `<WEBHOOK_PATH>` là chỗ trống, điền trong n8n, không commit |
 | `integrations/chrome-extension/` | Extension MV3 (side panel + menu chuột phải) |
 
+### App mới đang dùng thử (`moi/`)
+
+Giao diện mới (thiết kế 28/12/2026), chạy song song ở `/moi/`, app cũ giữ nguyên tới khi chủ shop chốt thay. Một trang duy nhất, chuyển màn bằng `#/…`. `loi.js` = dữ liệu + tính tiền (phải khớp `Code.gs`), `man.js` = các màn, `bill.js` = bill + QR, `baocao.js` = báo cáo, `chay.js` = nút bấm + khởi động, `kieu.css`, `sw.js` riêng (sửa file nào thì tăng `moi-v…`). Dùng chung `config.js`, `bridge.js`, máy chủ, PIN và `orders_cache` / `pos_cache` / `sync_q` với app cũ; đơn nháp lưu riêng ở `moi_draft`.
+- Màu trong nút chọn chỉ là chữ từ cột Màu / Mẫu, không vẽ chấm màu. Ảnh của màu chỉ dùng khi màu đó có ảnh riêng (`ownImg`).
+- `comboCalc`, `loyaltyCalc`, `readQuick`, QR có bản sao trong `moi/`: sửa ở app cũ hay `Code.gs` thì sửa cả đây.
+
 ### Các file trong apps-script
 
 - `Code.gs`: hằng số, setup, mở Sheet, nghiệp vụ tạo đơn `createOrder`, bill, loyalty, combo, `getSchedule`, `getOrders`, `updateOrder` (sửa đơn: chỉ gửi ô cần đổi; đổi món thì tính lại combo / hạng / điểm, chỉnh kho theo phần chênh và cập nhật hồ sơ khách), `deleteOrder` (xóa hẳn đơn ở `DonHang` + `ChiTietDon`, hoàn kho; mã lớn nhất đã xóa nhớ ở Script Property `MA_XOA` để không cấp lại).
