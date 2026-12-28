@@ -62,13 +62,13 @@ function months(d) {
 function newOld(d) {
   const M = d.months.slice(-6).filter((m, i, a) => a.slice(0, i + 1).some(x => x.cust)), top = tron(Math.max(...M.map(m => m.cust), 1)), S = M.reduce((s, m) => [s[0] + m.newCus, s[1] + m.cust], [0, 0]); if (!S[1]) return '';
   const l = M[M.length - 1], cu = l.cust - l.newCus;
-  return box('Khách mới và khách quay lại', l.cust ? `Tháng này cứ 10 khách thì <b>${Math.round(10 * cu / l.cust)}</b> người là khách cũ quay lại.${cu / l.cust < 0.25 ? ' Khách cũ còn ít, nên nhắn lại những người đã mua.' : ''}` : 'Tháng này chưa có khách.',
+  return box('Khách mới và khách quay lại', l.cust ? `Tháng này <b>${cu} trong ${l.cust} khách</b> là khách cũ quay lại.${cu / l.cust < 0.25 ? ' Còn ít, nên nhắn lại những người đã mua.' : ''}` : 'Tháng này chưa có khách.',
     `<div class="hb">${M.map(m => `<div><div class="pair"><span>Tháng ${+m.label.slice(0, 2)}</span><span><b>${m.newCus}</b> mới · <b>${m.cust - m.newCus}</b> cũ</span></div><div class="track two2"><i style="width:${(100 * m.newCus / top).toFixed(1)}%"></i><i class="l" style="width:${(100 * (m.cust - m.newCus) / top).toFixed(1)}%"></i></div></div>`).join('')}</div>` + legend([['g', 'Khách mới'], ['l', 'Quay lại']]));
 }
 function channels(d) {
   const l = d.channels.filter(x => x.orders); if (!l.length) return '';
-  const ro = l.filter(x => !/^chưa/i.test(x.name)), dau = ro[0] || l[0], tb = ro.filter(x => x.orders >= 3).map(x => ({ ...x, tb: x.rev / x.orders })).sort((a, c) => c.tb - a.tb)[0];
-  return box('Kênh nào ra tiền', `<b>${esc(dau.name)}</b> mang về ${pc(dau.share)} doanh thu.${tb && tb.name !== dau.name ? ` Khách từ ${esc(tb.name)} mua đơn lớn nhất, trung bình ${money(tb.tb)}.` : ''}`, hbar(l.map(x => ({ n: x.name, v: money(x.rev), k: x.rev, s: `${x.orders} đơn · trung bình ${money(x.rev / x.orders)}` })), l[0].rev));
+  const ro = l.filter(x => !/^chưa/i.test(x.name)), dau = ro[0] || l[0], tb = ro.filter(x => x.orders >= 5 && x.name !== 'Khác').map(x => ({ ...x, tb: x.rev / x.orders })).sort((a, c) => c.tb - a.tb)[0];
+  return box('Kênh nào ra tiền', `<b>${esc(dau.name)}</b> mang về ${pc(dau.share)} doanh thu.${tb && tb.name !== dau.name && tb.tb > dau.rev / dau.orders * 1.1 ? ` Khách từ ${esc(tb.name)} mua đơn lớn nhất, trung bình ${money(tb.tb)}.` : ''}`, hbar(l.map(x => ({ n: x.name, v: money(x.rev), k: x.rev, s: `${x.orders} đơn · trung bình ${money(x.rev / x.orders)}` })), l[0].rev));
 }
 function products(d) {
   const l = d.products.slice(0, 8); if (!l.length) return ''; const s = l.slice(0, 3).reduce((x, y) => x + y.share, 0);
@@ -86,7 +86,7 @@ function sizes(a) {
 function combos(a) {
   const co = a.filter(o => o.km > 0 || (o.items || []).some(i => comboSku(i.s) || /^combo/i.test(i.n))), ko = a.filter(o => !co.includes(o)); if (co.length < 2 || ko.length < 2) return '';
   const tb = l => l.reduce((s, o) => s + o.tong, 0) / l.length, x = tb(co), y = tb(ko);
-  return box('Combo có giúp bán thêm không', x > y ? `Đơn có combo lớn hơn đơn thường <b>${money(x - y)}</b>. Đáng để gợi ý combo cho khách mua lẻ.` : `Đơn có combo đang nhỏ hơn đơn thường ${money(y - x)}. Combo hút khách mua ít, chưa kéo giá trị đơn lên.`, hbar([{ n: 'Đơn có combo', v: money(x), k: x, s: `${co.length} đơn, ${pc(co.length / a.length)} số đơn` }, { n: 'Đơn không combo', v: money(y), k: y, s: ko.length + ' đơn' }], Math.max(x, y)), 'Giá trị trung bình mỗi đơn trong kỳ.');
+  return box('Combo có giúp bán thêm không', Math.abs(x - y) < 0.05 * y ? 'Đơn có combo và đơn thường <b>gần bằng nhau</b>. Combo giúp chốt đơn chứ chưa làm khách mua nhiều hơn.' : x > y ? `Đơn có combo lớn hơn đơn thường <b>${money(x - y)}</b>. Đáng để gợi ý combo cho khách mua lẻ.` : `Đơn có combo đang nhỏ hơn đơn thường ${money(y - x)}. Combo hút khách mua ít, chưa kéo giá trị đơn lên.`, hbar([{ n: 'Đơn có combo', v: money(x), k: x, s: `${co.length} đơn, ${pc(co.length / a.length)} số đơn` }, { n: 'Đơn không combo', v: money(y), k: y, s: ko.length + ' đơn' }], Math.max(x, y)), 'Giá trị trung bình mỗi đơn trong kỳ.');
 }
 function heat(d) {
   const S = ['0–9h', '9–12h', '12–14h', '14–18h', '18–21h', '21–24h'], N = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN']; let m = 0, bi = 0, bj = 0, tot = 0;
