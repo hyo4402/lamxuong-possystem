@@ -75,7 +75,10 @@ window.addEventListener('popstate', () => render());
 /* ---------- Đơn đang nhập ---------- */
 const newDraft = () => ({ items: [], sdt: '', ten: '', dc: '', kenh: '', hen: '', note: '', tt: LISTS.THANH_TOAN[0], ship: 0, giam: 0, diem: 0, mode: '', pct: 0, coc: 0, rid: '', auto: {}, t: 0 });
 let D = newDraft(), E = null, NOTICE = '', BUSY = false;   // E = bản đang sửa của đơn đã lưu
-{ const d = LS.get('moi_draft', null); if (d && Date.now() - d.t < 12 * 36e5) D = { ...newDraft(), ...d }; }
+{ const d = LS.get('moi_draft', null); if (d && Date.now() - d.t < 12 * 36e5) D = { ...newDraft(), ...d }; else {   // đơn đang nhập dở bên app cũ thì mang sang
+  const c = LS.get('pos_draft', null), f = c && c.f, coc = f ? num(f.coc) : 0;
+  if (f && Date.now() - c.t < 12 * 36e5 && ((c.cart || []).length || f.sdt || f.ten)) { D = { ...newDraft(), items: c.cart || [], sdt: f.sdt || '', ten: f.ten || '', dc: f.dc || '', kenh: f.kenh || '', hen: f.hen || '', note: f.note || '', tt: f.tt || LISTS.THANH_TOAN[0], ship: num(f.ship), giam: num(f.giam), diem: num(f.diem), mode: coc ? c.coc === 'paid' ? 'paid' : 'req' : '', coc, rid: c.rid || '', t: c.t }; if (LS.set('moi_draft', D)) LS.del('pos_draft'); }
+} }
 const cur = () => E || D;
 const tinh = () => E ? calcEdit(E, E.goc) : calcNew(D);
 function keep(rid) { if (E) return; if (!rid) D.rid = ''; D.t = Date.now(); LS.set('moi_draft', D); }

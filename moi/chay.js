@@ -104,4 +104,4 @@ document.addEventListener('touchend', e => { if (!CAL.includes(route) || !e.targ
   render(); if (!PIN) return;
   loadOrders(); LXQ.pump(); if (Date.now() - POS_AT > 60000) loadPos(); setTimeout(() => { loadQr().catch(() => {}); loadLibs().catch(() => {}); }, 2500);
 })();
-if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator && location.protocol === 'https:') ['sw.js', '../sw.js'].forEach(f => navigator.serviceWorker.register(f).catch(() => {}));   // ../sw.js: icon cài từ trước mở được khi mất mạng

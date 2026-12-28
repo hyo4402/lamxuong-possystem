@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="vi">
 <head>
+<script>/* Mở thẳng thì sang app mới. Trong khung của tiện ích Chrome, hoặc mở bằng ?cu, thì vẫn là trang này */
+(function () { try { if (window.top !== window) return; if (/[?&]cu\b/.test(location.search)) sessionStorage.setItem('cu', '1'); if (sessionStorage.getItem('cu')) return; } catch (e) { return; } document.documentElement.style.display = 'none'; location.replace('moi/#/tao-don'); })();</script>
 <title>Tạo đơn hàng</title>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">

@@ -2,6 +2,7 @@
 const fs = require('fs'), path = require('path'), root = path.join(__dirname, '..');
 let s = fs.readFileSync(path.join(root, 'lich.html'), 'utf8').replace(/\r\n/g, '\n');
 const cut = (re, to) => { if (!re.test(s)) throw new Error('Không thấy đoạn ' + re); s = s.replace(re, () => to || ''); };
+cut(/<script>\/\* Mở thẳng[\s\S]*?<\/script>\n/);
 cut(/<meta name="viewport"[^>]*>\n<title>[^<]*<\/title>/, '<base target="_top">');
 cut(/<link rel="manifest"[\s\S]*?<link rel="stylesheet" href="app.css">\n/);
 cut(/ *<a class="back"[^\n]*\n/);
