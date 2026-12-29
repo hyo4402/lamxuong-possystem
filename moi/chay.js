@@ -1,5 +1,5 @@
 /* App mới · nối nút bấm với màn hình, và khởi động */
-const PAGES = { 'tao-don': pShop, 'them-mon': pShop, gio: pReview, 'sua-don': pReview, bill: pBill, lich: pCal, 'lich-tuan': pCal, 'lich-ngay': pCal, 'don-hang': pOrders, 'chi-tiet': pDetail, 'bao-cao': pReport, pin: pPin };
+const PAGES = { 'tao-don': () => rong() ? pBan() : pShop(), 'them-mon': () => rong() ? pBan() : pShop(), gio: () => rong() ? pBan() : pReview(), 'sua-don': () => rong() ? pBan() : pReview(), bill: pBill, lich: pCal, 'lich-tuan': pCal, 'lich-ngay': pCal, 'don-hang': pOrders, 'chi-tiet': pDetail, 'bao-cao': pReport, pin: pPin };
 const AFTER = { bill: afterBill, 'bao-cao': () => { if (DPIN && !(DD && DWANT === rangeOf().join('|') && Date.now() - DAT < 60000)) { DAT = Date.now(); loadReport(); } } };
 let DAT = 0;
 const ACT = {
@@ -37,9 +37,9 @@ const ACT = {
   pay() { const o = findOrder(arg); sheet('Khách trả thêm', `<div class="stack"><p>Còn thu <b>${money(o.conlai)}</b>. Khách chuyển khoản bằng mã QR thì app tự ghi, đừng nhập lại ở đây.</p>${field('Số tiền vừa nhận (đ)', 'extra', o.conlai, 'money')}</div>`, b('Đã nhận tiền', 'paid', 'primary full')); },
   paid() { const o = findOrder(arg), n = num($('#overlay [data-field="extra"]').value); if (!n || n > o.conlai) return toast('Số tiền phải từ 1đ đến ' + money(o.conlai), '', '', true); const coc = o.coc + n; push({ ...o, coc, conlai: Math.max(0, o.tong - coc), ttt: coc >= o.tong ? 'Đã thanh toán' : 'Đã cọc' }, { coc, cocCu: o.coc }); closeSheet(); again(); toast('Đã ghi nhận ' + money(n)); },
   filter: filterSheet, fst(i) { F.st = ['', ...STS][i]; filterSheet(); }, fby(k) { F.by = k; filterSheet(); },
-  applyF() { if (F.a && F.b && F.a > F.b) [F.a, F.b] = [F.b, F.a]; LIM = 25; closeSheet(); again(); $('main').scrollTop = 0; }, clearF() { F = { st: '', by: 'ngay', a: '', b: '' }; OQ = ''; LIM = 25; closeSheet(); again(); }, moreO() { LIM += 25; again(); },
+  applyF() { if (F.a && F.b && F.a > F.b) [F.a, F.b] = [F.b, F.a]; LIM = 25; closeSheet(); again(); $('main').scrollTop = 0; }, clearF() { F = { st: '', by: 'ngay', a: '', b: '' }; OQ = ''; LIM = 25; closeSheet(); again(); }, moreO() { LIM += 25; again(); }, ov(i) { OV = +i; LS.set('moi_ov', OV); LIM = 25; again(); $('main').scrollTop = 0; }, sort(k) { SORT = SORT.k !== k ? { k, d: 1 } : SORT.d > 0 ? { k, d: -1 } : { k: '', d: 1 }; again(); },
   // lịch
-  view(i) { LATE = false; go(CAL[i], true); }, day(d) { DAY = d; LATE = false; again(); }, late() { LATE = !LATE; again(); }, all() { ALL = !ALL; LATE = false; again(); },
+  view(i) { LATE = false; go(CAL[i], true); }, day(d) { DAY = d; LATE = false; again(); $('.cards').scrollTop = 0; }, late() { LATE = !LATE; again(); $('.cards').scrollTop = 0; }, all() { ALL = !ALL; LATE = false; again(); },
   move(n) { if (route === 'lich') { const d = dt(DAY); d.setDate(1); d.setMonth(d.getMonth() + +n); DAY = iso(d); if (DAY.slice(0, 7) === today().slice(0, 7)) DAY = today(); } else DAY = shift(DAY, (route === 'lich-tuan' ? 7 : 1) * n); LATE = false; again(); },
   // bill
   png(e) { exportBill('png', e); }, pdf(e) { exportBill('pdf', e); }, share(e) { exportBill('share', e); }, drive: saveDrive,
@@ -59,6 +59,15 @@ document.addEventListener('click', e => {
   }
   const t = e.target.closest('[data-ma]'); if (t && !e.target.closest('a') && !String(getSelection())) ACT.detail(t.dataset.ma);
 });
+/* Bảng đơn: ô chọn (trạng thái, kênh, ngày…) bấm 1 lần là mở, ô chữ bấm 2 lần như Google Sheet */
+document.addEventListener('click', e => {
+  const td = e.target.closest('.bang td'); if (!td || (ED && ED.td === td)) return; document.querySelectorAll('.bang .o').forEach(x => x.classList.remove('o')); td.classList.add('o'); CHON = (td.parentNode.dataset.row || '') + (td.dataset.c || '');
+  if (['st', 'kenh', 'tt', 'hen'].includes(td.dataset.c)) moO(td);
+});
+document.addEventListener('dblclick', e => { const td = e.target.closest('.bang td'); if (td) moO(td); });
+document.addEventListener('focusout', e => { if (ED && ED.td.contains(e.target) && document.hasFocus()) dongO(true); });
+document.addEventListener('change', e => { if (ED && ED.td.contains(e.target) && (e.target.tagName === 'SELECT' || (e.target.type === 'date' && !ED.phim))) dongO(true); });   // ngày: chọn trên lịch thì lưu ngay, gõ phím thì chờ Enter hoặc bấm ra ngoài
+document.addEventListener('keydown', e => { if (!ED || !ED.td.contains(e.target)) return; ED.phim = true; if (e.key === 'Escape') dongO(false); if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.target.tagName !== 'SELECT') { e.preventDefault(); dongO(true); } });
 document.addEventListener('mouseover', e => { const t = e.target.closest('[data-tip]'); if (t && matchMedia('(hover: hover)').matches) t.closest('.ch').querySelector('.read').textContent = t.dataset.tip; });
 document.addEventListener('focusin', e => { if (e.target.classList.contains('tien')) setTimeout(() => e.target.select(), 0); });
 function tienGo(el) {   // tự thêm dấu chấm hàng nghìn, giữ vị trí con trỏ
@@ -68,7 +77,7 @@ function tienGo(el) {   // tự thêm dấu chấm hàng nghìn, giữ vị trí
 function onInput(e) {
   const el = e.target, k = el.dataset.field;
   if (el.id === 'q') { Q = el.value; $('.gallery').innerHTML = gallery(); $('main').scrollTop = 0; return; }
-  if (el.id === 'oq') { OQ = el.value; LIM = 25; $('#cards').innerHTML = cards(); $('main').scrollTop = 0; return; }
+  if (el.id === 'oq') { OQ = el.value; LIM = 25; $('#cards').innerHTML = orderBody(); $('main').scrollTop = 0; return; }
   if (!k) return; const tien = el.classList.contains('tien'); if (tien && e.type === 'input') tienGo(el);
   const v = tien ? num(el.value) : el.value;
   if (O.contains(el)) { if (k === 'selPrice') { SEL.price = v; $('#selSum').textContent = money(v * SEL.qty); } if (k === 'selNote') SEL.note = v; if (k === 'fa') F.a = v; if (k === 'fb') F.b = v; if ($('#fgo')) $('#fgo').textContent = 'Xem ' + listed().length + ' đơn'; return; }
@@ -80,7 +89,9 @@ function onInput(e) {
     if (k === 'sdt' && !E) phoneChanged();
     if (k === 'diem') { const m = calcNew(D).maxPts; if (v > m) { o.diem = m; el.value = fmt(m); } }
   }
-  keep(); sum(); if (k === 'hen' && e.type === 'change') { el.blur(); again(); }
+  keep(); sum(); if (k === 'hen' && e.type === 'change') {   // máy tính gõ ngày bằng phím: không vẽ lại, kẻo mất con trỏ giữa chừng
+    if (rong()) document.querySelectorAll('[data-do^="hen:"]').forEach(x => x.classList.toggle('selected', v === shift(today(), +x.dataset.do.slice(4)))); else { el.blur(); again(); }
+  }
 }
 document.addEventListener('input', onInput); document.addEventListener('change', onInput);
 document.addEventListener('paste', e => { if (e.target.id === 'raw') setTimeout(() => { const t = $('#raw') && $('#raw').value; if (t && Q_PHONE.test(t)) fillQuick(t); }, 0); });
@@ -93,7 +104,7 @@ document.addEventListener('touchend', e => { if (!CAL.includes(route) || !e.targ
 /* Khung app cao đúng bằng phần màn hình đang nhìn thấy, kể cả lúc bàn phím mở */
 function fit() {
   const v = window.visualViewport; if (!v || Math.abs(v.scale - 1) > 0.01) return;
-  const r = document.documentElement, cao = Math.min(v.height, window.innerHeight, r.clientHeight || 1e4), go = /^(INPUT|TEXTAREA)$/.test((document.activeElement || {}).tagName || ''), cu = r.classList.contains('kb'), kb = go && screen.height - cao > screen.height * 0.3;
+  const r = document.documentElement, cao = Math.min(v.height, window.innerHeight, r.clientHeight || 1e4), go = /^(INPUT|TEXTAREA)$/.test((document.activeElement || {}).tagName || ''), cu = r.classList.contains('kb'), kb = go && matchMedia('(pointer: coarse)').matches && screen.height - cao > screen.height * 0.3;
   r.style.setProperty('--vh', cao + 'px'); r.style.setProperty('--vt', v.offsetTop + 'px'); r.classList.toggle('kb', kb);
   if (kb && !cu) setTimeout(() => { const e = document.activeElement; if (e && e.dataset && e.dataset.field) e.scrollIntoView({ block: 'center' }); }, 60);
 }

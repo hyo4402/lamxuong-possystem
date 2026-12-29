@@ -48,6 +48,8 @@ function sheet(title, html, foot = '', id = 'x') {
 }
 function closeSheet() { O.innerHTML = ''; modal = ''; V.inert = false; SEL = null; }
 const confirmBox = (title, copy, act, label, no = 'Quay lại') => sheet(title, `<p>${copy}</p>`, `<div class="two">${b(no, 'close')}${b(label, act, 'primary red')}</div>`);
+/* Máy tính: menu bên trái, sản phẩm và đơn nằm cạnh nhau. Số 960 phải khớp @media trong kieu.css */
+const WIDE = matchMedia('(min-width: 960px)'), rong = () => WIDE.matches;
 /* Menu dưới có ở mọi màn (trừ lúc nhập PIN), để không lúc hiện lúc mất */
 function trang() {
   const h = PAGES[route](); if (route === 'pin' || h.includes('<nav>')) return h;
@@ -71,11 +73,12 @@ function render(r) {
 }
 function again(nen) {   // vẽ lại, giữ chỗ đang cuộn. nen = tải ngầm xong: đang gõ thì để yên
   if (nen && V.contains(document.activeElement) && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) && document.activeElement.type !== 'search') return;
-  const m = $('main'), y = m ? m.scrollTop : 0, h = $('.chips'), x = h ? h.scrollLeft : 0;
+  const CU = 'main, #cal .top, #cal .cards', cu = [...V.querySelectorAll(CU)].map(e => [e.scrollTop, e.scrollLeft]), h = $('.chips'), x = h ? h.scrollLeft : 0;
   V.innerHTML = trang(); if (AFTER[route]) AFTER[route]();
-  if ($('main')) $('main').scrollTop = y; if ($('.chips')) $('.chips').scrollLeft = x;
+  V.querySelectorAll(CU).forEach((e, i) => { [e.scrollTop, e.scrollLeft] = cu[i] || [0, 0]; }); if ($('.chips')) $('.chips').scrollLeft = x;
 }
 window.addEventListener('popstate', () => render());
+WIDE.addEventListener('change', () => { if (route && !modal) again(); });
 
 /* ---------- Đơn đang nhập ---------- */
 const newDraft = () => ({ items: [], sdt: '', ten: '', dc: '', kenh: '', hen: '', note: '', tt: LISTS.THANH_TOAN[0], ship: 0, giam: 0, diem: 0, mode: '', pct: 0, coc: 0, rid: '', auto: {}, t: 0 });
@@ -102,8 +105,9 @@ function gallery() {
       <span class="name">${esc(g.name)}</span><span class="pair"><span class="price">${g.hi ? (g.lo !== g.hi ? 'từ ' : '') + money(g.lo) : 'Nhập giá'}</span><span class="stock">${phu}</span></span></button>`;
   }).join('') || empty('Không thấy món này', 'Thử tên khác hoặc xem tất cả sản phẩm.', b('Xem tất cả', 'clearCat'));
 }
-function pShop() {
+function pShop(ban) {
   const n = cur().items.reduce((s, x) => s + x.qty, 0);
+  if (ban) return (E ? back('Sửa đơn ' + esc(E.ten || E.ma), 'cancelEdit') : head('Tạo đơn')) + `<div class="x">${searchBox('q', Q, 'Tìm sản phẩm')}</div><div class="chips">${cats().map((c, i) => b(esc(c), 'cat:' + i, 'chip ' + (c === CAT ? 'on' : ''))).join('')}</div><main class="gallery">${gallery()}</main>`;
   return (E ? back('Thêm món', 'go:sua-don/' + E.ma) : head('Tạo đơn', b(ic('paste') + 'Nhập nhanh', 'quick', 'pill'))) +
     `<div class="x">${searchBox('q', Q, 'Tìm sản phẩm')}</div><div class="chips">${cats().map((c, i) => b(esc(c), 'cat:' + i, 'chip ' + (c === CAT ? 'on' : ''))).join('')}</div>
     <main class="gallery">${gallery()}</main><footer class="cart">${b(ic('bag') + 'Xem đơn' + `<span class="bubble">${n}</span><span class="grow"></span><b>${money(tinh().tong)}</b>` + ic('right'), 'review', 'checkout')}</footer>${E ? '' : nav(0)}`;
@@ -143,7 +147,7 @@ function putItem(x) {
   const it = cur().items, same = it.find(y => y.sku === x.sku && y.note === x.note && y.price === x.price && y.name === x.name);
   if (same) same.qty += x.qty; else it.push(x);
   keep(); const n = it.filter(y => y.sku === x.sku).reduce((s, y) => s + y.qty, 0), p = bySku(x.sku);
-  toast(p && tracked(p) && n > p.stock ? `Đã thêm. Kho chỉ còn ${p.stock} ${x.title}` : 'Đã thêm ' + x.title, 'review', 'Xem đơn');
+  toast(p && tracked(p) && n > p.stock ? `Đã thêm. Kho chỉ còn ${p.stock} ${x.title}` : 'Đã thêm ' + x.title, rong() ? '' : 'review', 'Xem đơn');
 }
 function addPick() {
   const s = SEL, c = chosen(); if (!c) return;
@@ -182,16 +186,17 @@ function tagHtml() {
 const cocHtml = () => { const o = D, c = calcNew(o); return `<div class="pair"><h3>Tiền cọc</h3><b id="cocV">${money(c.canCoc || c.coc)}</b></div>${tabs(['Không cọc', 'Yêu cầu cọc', 'Đã nhận'], ['', 'req', 'paid'].indexOf(o.mode), 'mode')}
   <div class="four">${[30, 50, 100, 0].map(n => b(n === 100 ? 'Đủ' : n ? n + '%' : 'Tự nhập', 'pct:' + n, 'btn ' + (o.mode && o.pct === n ? 'selected' : ''), `aria-pressed="${!!o.mode && o.pct === n}"`)).join('')}</div>
   ${o.mode && !o.pct ? field('Số tiền cọc (đ)', 'coc', o.coc, 'money', 'Nhập tiền cọc') : ''}${o.mode === 'paid' ? '<p class="meta">Chỉ chọn "Đã nhận" khi khách đưa tiền mặt. Khách quét QR thì app tự ghi, chọn sẽ bị cộng 2 lần.</p>' : ''}`; };
-function pReview() {
+const pBan = () => `<div class="ban" ${BUSY ? 'inert' : ''}><section class="trai">${pShop(true)}</section><section class="phai">${pReview(true)}</section></div>`;
+function pReview(ban) {
   const o = cur(), c = tinh(), sua = !!E;
-  return back(sua ? 'Sửa đơn' : 'Đơn đang tạo', sua ? 'cancelEdit' : 'go:tao-don', sua ? '' : b('Làm mới', 'reset', 'txt')) + `<main class="pad"><div class="stack">
-    <section class="panel stack"><div class="pair"><h2>Món (${o.items.length})</h2>${b(ic('plus') + 'Thêm món', 'more', 'txt')}</div>${basket(o)}</section>
+  return (ban ? `<header><h2>${sua ? 'Đơn đang sửa' : 'Đơn đang tạo'}</h2>${sua ? '' : b('Làm mới', 'reset', 'txt')}</header>` : back(sua ? 'Sửa đơn' : 'Đơn đang tạo', sua ? 'cancelEdit' : 'go:tao-don', sua ? '' : b('Làm mới', 'reset', 'txt'))) + `<main class="pad"><div class="stack">
+    <section class="panel stack"><div class="pair"><h2>Món (${o.items.length})</h2>${ban ? '' : b(ic('plus') + 'Thêm món', 'more', 'txt')}</div>${ban && !o.items.length ? '<p class="meta">Bấm vào sản phẩm bên trái để thêm vào đơn.</p>' : basket(o)}</section>
     <section class="panel stack" id="khach"><div class="pair"><h2>Khách hàng</h2>${b(ic('paste') + 'Nhập nhanh', 'quick', 'pill')}</div><p class="notice" id="notice" role="status" ${NOTICE ? '' : 'hidden'}>${esc(NOTICE)}</p>
       ${field('Số điện thoại', 'sdt', o.sdt, 'tel', 'Gõ số hoặc tên khách cũ')}<div id="acsdt"></div><div id="tag">${sua ? '' : tagHtml()}</div>${field('Tên khách', 'ten', o.ten, 'text', 'Tên người nhận')}<div id="acten"></div>${field('Địa chỉ giao', 'dc', o.dc, 'area', 'Số nhà, đường, phường, tỉnh')}<div id="khac"></div>${select('Kênh', 'kenh', o.kenh, LISTS.KENH, 'Chọn kênh')}</section>
     <section class="panel stack"><h2>Giao hàng</h2>${field('Ngày hẹn giao', 'hen', o.hen, 'date')}<div class="four">${[['Hôm nay', 0], ['Mai', 1], ['3 ngày', 3], ['7 ngày', 7]].map(([t, n]) => b(t, 'hen:' + n, 'btn ' + (o.hen === shift(today(), n) ? 'selected' : ''))).join('')}</div>${field('Ghi chú đơn', 'note', o.note, 'area', 'Giờ nhận, gói quà, link mẫu…')}</section>
     <section class="panel stack"><h2>Thanh toán</h2>${select('Hình thức', 'tt', o.tt, LISTS.THANH_TOAN)}<div class="two">${field('Giảm thêm (đ)', 'giam', o.giam, 'money', '0')}${field('Phí ship (đ)', 'ship', o.ship, 'money', '0')}</div>
       <div class="stack" id="coc">${sua ? `<div class="pair end"><div class="grow">${field('Khách đã trả (đ)', 'coc', o.coc, 'money', '0')}</div>${b('Đã thu đủ', 'full')}</div>` : cocHtml()}</div><div id="amounts" class="sep">${amounts()}</div></section></div></main>
-    <footer class="pair"><div><small>Tổng tiền</small><div class="big" id="total">${money(c.tong)}</div></div>${o.items.length ? b(BUSY ? 'Đang lưu…' : (sua ? 'Lưu thay đổi' : 'Lưu đơn') + ic('check'), 'save', 'primary', BUSY ? 'disabled' : '') : b('Chọn món' + ic('next'), 'more', 'primary')}</footer>`;
+    <footer class="pair"><div><small>Tổng tiền</small><div class="big" id="total">${money(c.tong)}</div></div>${o.items.length ? b(BUSY ? 'Đang lưu…' : (sua ? 'Lưu thay đổi' : 'Lưu đơn') + ic('check'), 'save', 'primary', BUSY ? 'disabled' : '') : ban ? b((sua ? 'Lưu thay đổi' : 'Lưu đơn') + ic('check'), 'save', 'primary', 'disabled') : b('Chọn món' + ic('next'), 'more', 'primary')}</footer>`;
 }
 function sum() { if (!$('#total')) return; const c = tinh(); $('#total').textContent = money(c.tong); $('#amounts').innerHTML = amounts(); if ($('#cocV')) $('#cocV').textContent = money(c.canCoc || c.coc); }
 
@@ -270,7 +275,7 @@ async function save(khongHen) {
     }
     D = newDraft(); LS.del('moi_draft'); NOTICE = CUS = ''; QS++; LK++;
     BILLS[bill.ma] = bill; go('bill/' + bill.ma, true); toast('Đã lưu đơn ' + bill.ma);
-  } catch (e) { BUSY = false; if (route === 'gio') again(); toast('Chưa lưu được: ' + e.message, '', '', true); if (/Sai mã PIN/.test(e.message)) needPin(e.message); }
+  } catch (e) { BUSY = false; if (['gio', 'tao-don'].includes(route)) again(); toast('Chưa lưu được: ' + e.message, '', '', true); if (/Sai mã PIN/.test(e.message)) needPin(e.message); }
 }
 function startEdit(ma) {
   const o = findOrder(ma); if (!o) return false;
@@ -352,7 +357,44 @@ function cards() {
   return (fOn() ? `<div class="pair px"><span><b>${a.length} đơn</b> · ${esc(loc)}</span>${b('Bỏ lọc', 'clearF', 'txt')}</div>` : '') +
     (a.slice(0, LIM).map((o, i, l) => (i && l[i - 1][k] === o[k] ? '' : `<div class="dayHead"><h2>${o[k] ? dayName(o[k]) + ', ' + dm(o[k]) : 'Chưa rõ ngày'}</h2><span>${n[o[k]]} đơn</span></div>`) + ticket(o)).join('') || (HAS ? empty('Không có đơn phù hợp', 'Thử đổi từ khóa hoặc bỏ bộ lọc.', b('Xem tất cả', 'clearF')) : '<div class="spinner"></div>')) + (a.length > LIM ? b('Xem thêm đơn', 'moreO', 'btn full') : '');
 }
-const pOrders = () => head('Đơn hàng', b(ic('filter') + 'Bộ lọc' + (fOn() ? ' •' : ''), 'filter', 'pill')) + `<div class="x pb">${searchBox('oq', OQ, 'Tên, số điện thoại, mã đơn, món')}</div><main class="list"><div class="cards" id="cards">${cards()}</div></main>` + nav(2);
+/* Kiểu xem Bảng: cột và thứ tự theo tab DonHang. ed = sửa ngay trong ô (gửi qua updateOrder như màn Sửa đơn);
+   món, tiền, SĐT kéo theo tính lại nên chỉ sửa ở màn Sửa đơn */
+let OV = LS.get('moi_ov', null), SORT = { k: '', d: 1 }, CHON = '';   // CHON = ô đang chọn, giữ qua mỗi lần vẽ lại
+const bang = () => OV === null ? rong() : OV === 1;
+const spText = o => (o.items || []).map(i => i.n + ' x' + i.q + (i.g ? ' (' + i.g + ')' : '')).join('; ');
+const COLS = [['ma', 'Mã đơn'], ['ngay', 'Ngày tạo', 'd'], ['ttt', 'Trạng thái thanh toán'], ['ten', 'Tên KH', 't', 1], ['sdt', 'SĐT'], ['dc', 'Địa chỉ giao', 't', 1], ['sp', 'Sản phẩm', 't'], ['kenh', 'Kênh', 's', 1], ['tam', 'Tạm tính', 'n'], ['giam', 'Giảm giá', 'n'], ['ship', 'Phí ship', 'n'], ['tong', 'Tổng', 'n'], ['coc', 'Đã cọc', 'n'], ['conlai', 'Còn lại', 'n'], ['tt', 'Thanh toán', 's', 1], ['st', 'Trạng thái', 's', 1], ['hen', 'Ngày hẹn giao', 'd', 1], ['note', 'Ghi chú', 't', 1]].map(([k, t, l = '', sua]) => ({ k, t, l, sua }));
+const giaTri = (o, k) => k === 'sp' ? spText(o) : k === 'ngay' ? o.ngay + ' ' + (o.gio || '') : o[k] ?? '';
+function oBang(o, c) {
+  const v = giaTri(o, c.k);
+  if (c.k === 'ma') return b(esc(v), 'detail:' + o.ma, 'lk', 'title="Mở đơn"');
+  if (c.k === 'ngay') return (o.ngay ? dmy(o.ngay) : '') + (o.gio ? ' ' + o.gio : '');
+  if (c.k === 'hen') return v ? `<span class="${late(o) ? 'neg' : ''}">${dmy(v)}</span>` : '';
+  return c.l === 'n' ? fmt(v || 0) : c.l === 't' ? `<div class="cat" title="${esc(v)}">${esc(v)}</div>` : c.k === 'st' ? `<span class="tt${STS.indexOf(v)}">${esc(v)}</span>` : esc(v);
+}
+function table() {
+  const a = listed(), n = LIM * 8, that = a.filter(o => o.st !== 'Đã hủy'), tong = k => money(that.reduce((s, o) => s + (o[k] || 0), 0));
+  if (SORT.k) a.sort((x, y) => { const p = giaTri(x, SORT.k), q = giaTri(y, SORT.k); return p === '' || q === '' ? (p === '') - (q === '') : SORT.d * (typeof p === 'number' ? p - q : SORT.k === 'st' ? STS.indexOf(p) - STS.indexOf(q) : String(p).localeCompare(String(q), 'vi')); });
+  if (!a.length) return HAS ? empty('Không có đơn phù hợp', 'Thử đổi từ khóa hoặc bỏ bộ lọc.', b('Xem tất cả', 'clearF')) : '<div class="spinner"></div>';
+  return `<table><thead><tr><th class="so"></th>${COLS.map(c => `<th class="c-${c.k} ${c.l}" ${SORT.k === c.k ? `aria-sort="${SORT.d > 0 ? 'ascending' : 'descending'}"` : ''}>${b(c.t + (SORT.k === c.k ? (SORT.d > 0 ? ' ▲' : ' ▼') : ''), 'sort:' + c.k, '')}</th>`).join('')}</tr></thead>
+    <tbody>${a.slice(0, n).map((o, i) => `<tr data-row="${esc(o.ma)}" class="${o.st === 'Đã hủy' ? 'huy' : ''}"><td class="so">${i + 1}</td>${COLS.map(c => `<td class="c-${c.k} ${c.l} ${c.sua ? 'sua' : ''} ${CHON === o.ma + c.k ? 'o' : ''}" data-c="${c.k}">${oBang(o, c)}</td>`).join('')}</tr>`).join('')}</tbody></table>
+    ${a.length > n ? b('Xem thêm đơn', 'moreO', 'btn them') : ''}<div class="cong"><span><b>${a.length}</b> đơn</span><span>Tổng <b>${tong('tong')}</b></span><span>Đã cọc <b>${tong('coc')}</b></span><span>Còn lại <b>${tong('conlai')}</b></span>${that.length < a.length ? '<span>không tính đơn hủy</span>' : ''}${fOn() ? b('Bỏ lọc', 'clearF', 'txt') : ''}</div>`;
+}
+let ED = null;   // ô đang sửa: { td, o, c, phim: đang gõ phím }
+function moO(td) {
+  const o = findOrder(td.parentNode.dataset.row), c = COLS.find(x => x.k === td.dataset.c); if (!o || !c || !c.sua || (ED && ED.td === td)) return;
+  const v = o[c.k] || '', ds = { st: STS, kenh: ['', ...LISTS.KENH], tt: LISTS.THANH_TOAN }[c.k]; ED = { td, o, c };
+  td.innerHTML = ds ? `<select aria-label="${c.t}">${(ds.includes(v) ? ds : [v, ...ds]).map(x => `<option ${x === v ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>` : c.k === 'hen' ? `<input type="date" aria-label="${c.t}" value="${esc(v)}">` : `<textarea aria-label="${c.t}">${esc(v)}</textarea>`;
+  const e = td.firstElementChild; e.focus(); if (ds || c.k === 'hen') { try { e.showPicker(); } catch (x) {} } else e.setSelectionRange(e.value.length, e.value.length);
+}
+function dongO(luu) {
+  if (!ED) return; const { td, c } = ED, e = td.firstElementChild, o = findOrder(ED.o.ma) || ED.o, v = e.value.trim(), cu = String(ED.o[c.k] || '').trim(); ED = null;
+  let n = o; const doi = luu && v !== cu && !(c.k === 'hen' && (e.validity.badInput || (v && !/^20\d\d-/.test(v))));
+  if (doi && c.k === 'st') { td.innerHTML = oBang(o, c); if (v !== STS[4]) return setStatus(o.ma, v); arg = o.ma; return confirmBox('Hủy đơn này?', 'Hàng trong đơn được cộng lại vào kho. Đơn vẫn còn trong danh sách, mở lại lúc nào cũng được.', 'huy', 'Hủy đơn'); }
+  if (doi) { n = { ...o, [c.k]: v }; push(n, { [c.k]: v }); toast('Đã sửa ' + c.t.toLowerCase() + ' của ' + (n.ten || n.ma)); }
+  td.innerHTML = oBang(n, c);   // chỉ vẽ lại ô này, để cú bấm sang ô khác không bị mất
+}
+const orderBody = () => bang() ? table() : cards();
+const pOrders = () => head('Đơn hàng', b(ic('filter') + 'Bộ lọc' + (fOn() ? ' •' : ''), 'filter', 'pill')) + `<div class="x pb row"><div class="grow">${searchBox('oq', OQ, 'Tên, số điện thoại, mã đơn, món')}</div><div class="kieu">${tabs(['Thẻ', 'Bảng'], bang() ? 1 : 0, 'ov')}</div></div><main class="list ${bang() ? 'khung' : ''}"><div class="${bang() ? 'bang' : 'cards'}" id="cards">${orderBody()}</div></main>` + nav(2);
 const filterSheet = () => sheet('Lọc đơn hàng', `<div class="stack"><h3>Trạng thái</h3><div class="two">${['', ...STS].map((s, i) => b((s || 'Tất cả') + (F.st === s ? ic('check') : ''), 'fst:' + i, 'choice ' + (F.st === s ? 'selected' : ''))).join('')}</div>
   <h3>Khoảng ngày</h3><div class="two">${[['ngay', 'Theo ngày đặt'], ['hen', 'Theo ngày giao']].map(([k, t]) => b(t + (F.by === k ? ic('check') : ''), 'fby:' + k, 'choice ' + (F.by === k ? 'selected' : ''))).join('')}</div><div class="two">${field('Từ ngày', 'fa', F.a, 'date')}${field('Đến ngày', 'fb', F.b, 'date')}</div></div>`, `<div class="two">${b('Bỏ lọc', 'clearF')}${b('Xem ' + listed().length + ' đơn', 'applyF', 'primary', 'id="fgo"')}</div>`, 'filter');
 
@@ -365,8 +407,8 @@ function pCal() {
   const thu = { 'Sẵn sàng giao': 0, 'Đang may': 1, 'Chờ xác nhận': 2 }, due = LATE ? qua : a.filter(o => o.hen === DAY).sort((x, z) => (thu[x.st] ?? 5) - (thu[z.st] ?? 5) || x.ma.localeCompare(z.ma));
   const con = due.filter(o => !closed(o)), label = mode === 0 ? `Tháng ${m + 1}, ${y}` : mode === 1 ? dm(first) + ' – ' + dmy(shift(first, 6)) : dayName(DAY) + ', ' + dmy(DAY);
   const n = mode ? 7 : new Date(y, m + 1, 0).getDate(), dem = {}; a.forEach(o => { (dem[o.hen] = dem[o.hen] || []).push(o); });
-  const luoi = mode === 2 ? '' : `<div class="calendar">${['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'].map(x => `<small>${x}</small>`).join('')}${mode ? '' : '<span></span>'.repeat(wd(first))}${Array.from({ length: n }, (_, i) => { const d = shift(first, i), l = dem[d] || []; return b(`${+d.slice(8)}<span class="dayCount ${l.some(late) ? 'late' : ''}">${l.length ? l.length + (l.length < 10 ? ' đơn' : '') : ''}</span>`, 'day:' + d, (d === DAY && !LATE ? 'picked ' : '') + (d === t ? 'today' : ''), `aria-label="${dm(d)}, ${l.length} đơn"`); }).join('')}</div>`;
-  return head('Lịch giao', b('Hôm nay', 'day:' + t, 'pill')) + `<div class="x">${tabs(['Tháng', 'Tuần', 'Ngày'], mode, 'view')}</div><main class="list" id="cal"><div class="x top"><div class="pair">${icon('left', 'move:-1', 'Trước')}<h3>${label}</h3>${icon('right', 'move:1', 'Sau')}</div>${luoi}
+  const luoi = mode === 2 ? '' : `<div class="calendar">${['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'].map(x => `<small>${x}</small>`).join('')}${mode ? '' : '<span></span>'.repeat(wd(first))}${Array.from({ length: n }, (_, i) => { const d = shift(first, i), l = dem[d] || []; return b(`${+d.slice(8)}<span class="dayCount ${l.some(late) ? 'late' : ''}">${l.length ? l.length + (l.length < 10 ? ' đơn' : '') : ''}</span>${rong() && l.length ? `<span class="tens">${l.slice(0, mode ? 12 : innerHeight < 800 ? 2 : 3).map(o => `<span class="${late(o) ? 'neg' : ''}">${esc(o.ten || o.ma)}</span>`).join('')}</span>` : ''}`, 'day:' + d, (d === DAY && !LATE ? 'picked ' : '') + (d === t ? 'today' : ''), `aria-label="${dm(d)}, ${l.length} đơn"`); }).join('')}</div>`;
+  return head('Lịch giao', b('Hôm nay', 'day:' + t, 'pill')) + `<div class="x">${tabs(['Tháng', 'Tuần', 'Ngày'], mode, 'view')}</div><main class="list ${['doi', 'doi tuan', ''][mode]}" id="cal"><div class="x top"><div class="pair">${icon('left', 'move:-1', 'Trước')}<h3>${label}</h3>${icon('right', 'move:1', 'Sau')}</div>${luoi}
     <div class="pair sep0">${qua.length ? b(ic('clock') + qua.length + ' quá hẹn', 'late', 'danger') : '<small>Không có đơn quá hẹn</small>'}${b((ALL ? 'Tất cả' : 'Chưa giao') + ic('filter'), 'all', 'txt')}</div></div>
     <div class="cards"><div class="pair px"><div><h2>${LATE ? 'Quá hẹn' : dayName(DAY) + ', ' + dm(DAY)}</h2><span class="meta">${ALL && !LATE ? due.length + ' đơn' : con.length + ' đơn cần giao'}</span></div><div class="right"><small>Còn thu</small><h3>${money(con.reduce((s, o) => s + Math.max(0, o.conlai), 0))}</h3></div></div>
     ${LATE ? b('Trở về ' + dayName(DAY).toLowerCase() + ' ' + dm(DAY), 'late', 'btn full') : ''}${due.map(o => ticket(o, true)).join('') || (HAS ? empty('Không có đơn', 'Ngày này chưa có đơn hẹn giao.') : '<div class="spinner"></div>')}</div></main>` + nav(1);
@@ -377,14 +419,14 @@ let BACK = 'don-hang';
 function pDetail() {
   const o = findOrder(arg); if (!o) return back('Đơn hàng', 'go:don-hang') + `<main class="pad">${HAS ? empty('Không thấy đơn này', 'Đơn có thể đã bị xóa.') : '<div class="spinner"></div>'}</main>`;
   const i = STS.indexOf(o.st), tre = late(o);
-  return back(esc(o.ten || o.ma), 'go:' + BACK, b(ic('edit') + 'Sửa', 'edit', 'txt')) + `<main class="pad"><div class="stack">
+  return back(esc(o.ten || o.ma), 'go:' + BACK, b(ic('edit') + 'Sửa', 'edit', 'txt')) + `<main class="pad"><div class="stack ct"><div class="cot">
     <div class="pair"><div>${badge(o)}<p class="${tre ? 'neg' : 'meta'}">${o.hen ? (tre ? 'Quá hẹn ' : 'Giao ') + (o.hen === today() ? 'hôm nay' : dmy(o.hen)) : 'Chưa hẹn ngày giao'}</p></div>${call(o)}</div>
     <div class="two">${b('Đổi trạng thái', 'status')}${i < 3 && i > -1 ? nextBtn(o) : b('Xem bill', 'go:bill/' + o.ma, 'secondary')}</div>
     <section class="panel"><h2>Cần làm</h2><div class="items">${(o.items || []).map(x => `<div class="it gia"><b class="q">${x.q}</b><div><b class="n">${esc(x.n)}</b>${x.g ? `<p>${links(x.g)}</p>` : ''}<span>${money(x.p)}/món</span></div><strong>${money(x.a)}</strong></div>`).join('') || '<p class="meta">Đơn này không có chi tiết món</p>'}</div>${o.note ? `<div class="noteBox all">${links(o.note)}</div>` : ''}</section>
-    <section class="panel stack"><h2>Khách hàng</h2><p>${o.sdt ? esc(o.sdt) : 'Không có số điện thoại'}${o.kenh ? ' · ' + esc(o.kenh) : ''}</p><p>${esc(o.dc) || 'Chưa có địa chỉ'}</p></section>
+    <section class="panel stack"><h2>Khách hàng</h2><p>${o.sdt ? esc(o.sdt) : 'Không có số điện thoại'}${o.kenh ? ' · ' + esc(o.kenh) : ''}</p><p>${esc(o.dc) || 'Chưa có địa chỉ'}</p></section></div><div class="cot">
     <section class="panel"><div class="pair"><h2>Thanh toán</h2><b>${esc(o.ttt || 'Chưa thanh toán')}</b></div><div class="mt">${line('Tạm tính', money(o.tam))}${o.km ? line('Ưu đãi' + (o.kmText ? ': ' + esc(o.kmText) : ''), '−' + money(o.km)) : ''}${o.hg ? line('Hạng ' + esc(o.hang), '−' + money(o.hg)) : ''}${o.pd ? line('Trừ điểm', '−' + money(o.pd)) : ''}${tayOf(o) ? line('Giảm thêm', '−' + money(tayOf(o))) : ''}${o.ship ? line('Phí ship', money(o.ship)) : ''}${line('Tổng cộng', money(o.tong), 'tong')}${o.coc ? line('Khách đã trả', money(o.coc)) : ''}${line('Còn thu', money(o.conlai))}</div>
       ${o.conlai > 0 && o.st !== 'Đã hủy' ? b('Ghi nhận khách trả tiền', 'pay', 'secondary full mt') : ''}</section>
-    <p class="meta">Mã ${esc(o.ma)} · đặt ${dmy(o.ngay)}${o.gio ? ' lúc ' + o.gio : ''} · ${esc(o.tt)}</p>${b(ic('orders') + 'Xem bill gửi khách', 'go:bill/' + o.ma, 'primary full')}${b(ic('trash') + 'Xóa đơn', 'delete', 'danger')}</div></main>`;
+    <p class="meta">Mã ${esc(o.ma)} · đặt ${dmy(o.ngay)}${o.gio ? ' lúc ' + o.gio : ''} · ${esc(o.tt)}</p>${b(ic('orders') + 'Xem bill gửi khách', 'go:bill/' + o.ma, 'primary full')}${b(ic('trash') + 'Xóa đơn', 'delete', 'danger')}</div></div></main>`;
 }
 
 /* ---------- PIN ---------- */

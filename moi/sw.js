@@ -1,7 +1,7 @@
 /* Giao diện: trả ngay bản đã lưu, đồng thời tải bản mới ngầm cho lần mở sau.
    Sửa bất kỳ file giao diện nào thì TĂNG SỐ ở CACHE để mọi máy nhận trọn bộ mới cùng lúc.
    Dữ liệu đơn hàng (Apps Script) KHÔNG đi qua đây. */
-const CACHE = 'moi-v4', IMGS = 'lx-img';   // tên không bắt đầu bằng lx-: sw của app cũ xóa các bộ lx- khác
+const CACHE = 'moi-v5', IMGS = 'lx-img';   // tên không bắt đầu bằng lx-: sw của app cũ xóa các bộ lx- khác
 const SHELL = ['./', 'kieu.css', 'loi.js', 'man.js', 'bill.js', 'baocao.js', 'chay.js', 'logo.jpg', '../manifest.webmanifest', '../config.js', '../bridge.js', '../icons/icon-180.png', '../icons/icon-192.png'];
 const LIBS = /^https:\/\/(unpkg\.com|cdn\.jsdelivr\.net|cdnjs\.cloudflare\.com|fonts\.googleapis\.com|fonts\.gstatic\.com)\//;
 const DRIVE = /^https:\/\/(?:drive\.google\.com\/thumbnail\?(?:.*&)?id=|lh3\.googleusercontent\.com\/d\/)([-\w]{20,})/;
