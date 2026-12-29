@@ -1,7 +1,7 @@
 /* App mới · nối nút bấm với màn hình, và khởi động */
 const PAGES = { 'tao-don': () => rong() ? pBan() : pShop(), 'them-mon': () => rong() ? pBan() : pShop(), gio: () => rong() ? pBan() : pReview(), 'sua-don': () => rong() ? pBan() : pReview(), bill: pBill, lich: pCal, 'lich-tuan': pCal, 'lich-ngay': pCal, 'don-hang': pOrders, 'chi-tiet': pDetail, 'bao-cao': pReport, pin: pPin };
-const AFTER = { bill: afterBill, 'bao-cao': () => { if (DPIN && !(DD && DWANT === rangeOf().join('|') && Date.now() - DAT < 60000)) { DAT = Date.now(); loadReport(); } } };
-let DAT = 0, RK = {};
+const AFTER = { bill: afterBill, 'bao-cao': () => { const k = rangeOf().join('|') + dauDon(); if (DPIN && !(DKEY === k && Date.now() - DAT < 60000)) { DKEY = k; DAT = Date.now(); loadReport(); } } };
+let DAT = 0, DKEY = '', RK = {};
 const ACT = {
   nav(r) { if (E && Object.keys(changes()).length) return confirmBox('Bỏ các thay đổi?', 'Bạn đang sửa đơn mà chưa lưu.', 'leave:' + r, 'Bỏ', 'Sửa tiếp'); ACT.leave(r); }, leave(r) { E = null; if (r === 'lich') LATE = false; go(r); },
   go(r, x) { go(r); }, close: closeSheet, quick, parse() { const t = $('#raw').value.trim(); if (!t) return $('#raw').focus(); fillQuick(t); },
@@ -150,6 +150,6 @@ fit(); [100, 600, 1500].forEach(t => setTimeout(fit, t));   // lúc mới mở, 
     catch (e) { if (/Sai mã PIN/.test(e.message)) { needPin(e.message); return; } V.innerHTML = `<main class="pad">${empty('Chưa mở được app', esc(e.message), '<button type="button" class="btn" onclick="location.reload()">Thử lại</button>')}</main>`; return; }
   }
   render(); if (!PIN) return;
-  loadOrders(); LXQ.pump(); if (Date.now() - POS_AT > 60000) loadPos(); setTimeout(() => { loadQr().catch(() => {}); loadLibs().catch(() => {}); }, 2500);
+  loadOrders(); LXQ.pump(); if (Date.now() - POS_AT > 60000) loadPos(); setTimeout(() => { loadQr().catch(() => {}); loadLibs().catch(() => {}); new Set(P.filter(p => p.img).map(p => nhe(p.img))).forEach(u => { new Image().src = u; }); }, 2500);   // tải sẵn ảnh các màu để popup hiện ngay
 })();
 if ('serviceWorker' in navigator && location.protocol === 'https:') ['sw.js', '../sw.js'].forEach(f => navigator.serviceWorker.register(f).catch(() => {}));   // ../sw.js: icon cài từ trước mở được khi mất mạng

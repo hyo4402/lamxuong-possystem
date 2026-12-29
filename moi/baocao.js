@@ -8,13 +8,38 @@ function rangeOf() {
   const t = today(), d = dt(t);
   return [[t, t], [shift(t, -6), t], [t.slice(0, 8) + '01', t], [iso(new Date(d.getFullYear(), d.getMonth() - 1, 1)), iso(new Date(d.getFullYear(), d.getMonth(), 0))], [CA || shift(t, -29), CB || t]][RG];
 }
-const dGet = k => (LS.get('dash_cache', {})[k] || {}).d || null;
-function dPut(k, d) { const m = LS.get('dash_cache', {}); m[k] = { t: Date.now(), d }; Object.keys(m).sort((a, c) => m[c].t - m[a].t).slice(4).forEach(x => delete m[x]); LS.set('dash_cache', m); }
-async function openReport(p) { const [a, c] = rangeOf(), d = await api('getDashboard', a, c, p); DPIN = p; LS.put('dash_pin', p); dPut(a + '|' + c, d); DD = d; }
+/* Tính ngay trên máy từ danh sách đơn đã có (cùng công thức với Report.gs) nên bấm vào là hiện, không chờ.
+   Máy chủ vẫn được hỏi ngầm khi đơn thay đổi; số của máy chủ về thì thay vào. */
+let HS = '', HRAW = null, TINH = { k: '' };
+function dauDon() { if (HRAW !== ORD_RAW) { HRAW = ORD_RAW; let h = 5381; for (let i = 0; i < HRAW.length; i++) h = (h * 33 ^ HRAW.charCodeAt(i)) >>> 0; HS = HRAW.length + '.' + h; } return HS; }   // đơn đổi gì là dấu này đổi
+function dGet(k) { const x = LS.get('dash_cache', {})[k]; return x && x.dau === dauDon() ? x.d : null; }   // chỉ dùng số cũ khi đơn chưa đổi
+function dPut(k, d, dau) { const m = LS.get('dash_cache', {}); m[k] = { t: Date.now(), d, dau }; Object.keys(m).sort((a, c) => m[c].t - m[a].t).slice(4).forEach(x => delete m[x]); LS.set('dash_cache', m); const n = LS.get('dash_nhom', {}); d.products.forEach(p => { n[p.sku] = p.cat; }); LS.set('dash_nhom', n); }
+function tinhBC(a, c) {
+  const k = [a, c, today(), dauDon(), POS_AT].join('|'); if (TINH.k === k) return TINH.d;
+  const nhom = LS.get('dash_nhom', {}), cat = {}, dau = {}, ten = v => fold(String(v).split(/\s[-–]\s|\(/)[0]).trim(); P.forEach(p => { cat[p.sku] = p.cat || 'Khác'; dau[ten(p.name)] = cat[p.sku]; });
+  const DON = [...ORDERS].sort((x, y) => x.ma < y.ma ? -1 : 1), lines = []; DON.forEach(o => (o.items || []).forEach(i => { const l = RPT.rpCombo_({ 'Mã đơn': o.ma, SKU: i.s, 'Tên SP': i.n, SL: i.q, 'Thành tiền': i.a, 'Ghi chú dòng': i.g }); if (!cat[l.SKU]) cat[l.SKU] = nhom[l.SKU] || dau[ten(i.n)] || 'Khác'; lines.push(l); }));   // món ngừng bán không có trong P: đoán nhóm theo tên
+  const data = { lines, products: Object.keys(cat).map(x => ({ SKU: x, 'Danh mục': cat[x] })), customers: C.map(x => ({ 'Mã KH': x.ma, 'Tên KH': x.ten, 'SĐT': x.sdt, 'Địa chỉ': x.dc, 'Kênh': x.kenh })),
+    orders: DON.filter(o => o.gio).map(o => ({ 'Mã đơn': o.ma, 'Ngày tạo': new Date(o.ngay + 'T' + o.gio + ':' + pad(Number(o.ma.slice(-3)) % 60)), 'Tên KH': o.ten, 'SĐT': o.sdt, 'Địa chỉ giao': o.dc, 'Giảm giá': o.giam, 'Phí ship': o.ship, 'Tổng': o.tong, 'Đã cọc': o.coc, 'Còn lại': o.conlai, 'Thanh toán': o.tt, 'Trạng thái': o.st, 'Kênh': o.kenh })) };
+  const R = RPT.computeReport_(data, new Date(a + 'T12:00'), new Date(c + 'T12:00'), new Date()), SL = [[0, 9], [9, 12], [12, 14], [14, 18], [18, 21], [21, 24]], trong = new Set(R.cur.list.map(o => o.id)), rieng = {};
+  lines.forEach(l => { if (!trong.has(l['Mã đơn'])) return; const x = rieng[cat[l.SKU]] = rieng[cat[l.SKU]] || [0, 0]; x[0]++; if (String(l['Ghi chú dòng'] || '').trim()) x[1]++; });
+  const kpi = x => ({ receivable: 0, receivableCount: 0, ...x, list: undefined }), g = new Date(ORD_AT || Date.now());
+  const d = { range: { fromIso: a, toIso: c }, updated: pad(g.getHours()) + ':' + pad(g.getMinutes()) + ', ' + pad(g.getDate()) + '/' + pad(g.getMonth() + 1), cur: kpi(R.cur), prev: kpi(R.prev), months: R.months, totalCustomers: R.totalCustomers,
+    heat: [1, 2, 3, 4, 5, 6, 0].map(w => SL.map(([x, y]) => R.cur.list.filter(o => o.dp.wd === w && o.dp.h >= x && o.dp.h < y).length)),
+    channels: R.channels.map(x => ({ name: x[0], orders: x[1], rev: x[2], share: x[3], cust: x[5] })), categories: R.categories.map(x => ({ name: x[0], qty: x[1], rev: x[2], share: x[3], orders: x[4], custom: rieng[x[0]] ? rieng[x[0]][1] / rieng[x[0]][0] : 0 })),
+    products: R.products.map(x => ({ sku: x[0], name: x[1], cat: x[2], qty: x[3], rev: x[4], share: x[5], custom: x[6] })), regions: R.regions.map(x => ({ name: x[0], orders: x[1], rev: x[2], share: x[3] })),
+    segments: R.segments.map(x => ({ name: x[0], count: x[1], share: x[2], spend: x[3], spendShare: x[4], avg: x[5], avgOrders: x[6], kenh: x[7], cat: x[8], act: x[9] })), top: R.topCustomers.map(x => ({ name: x[0], phone: x[1], kenh: x[2], orders: x[3], spend: x[4], last: pad(x[5].getDate()) + '/' + pad(x[5].getMonth() + 1) + '/' + x[5].getFullYear(), seg: x[6] })) };
+  TINH = { k, d }; return d;
+}
+function soLieu(a, c) {   // số đang hiện: của máy chủ nếu đơn chưa đổi từ lúc đó, không thì tính tại chỗ
+  const cu = dGet(a + '|' + c); if (cu) return cu;
+  if (HAS && P.length) { try { return tinhBC(a, c); } catch (e) { console.error(e); } }
+  return DD && DD.range.fromIso === a && DD.range.toIso === c ? DD : null;
+}
+async function openReport(p) { const [a, c] = rangeOf(), dau = dauDon(), d = await api('getDashboard', a, c, p); DPIN = p; LS.put('dash_pin', p); dPut(a + '|' + c, d, dau); DD = d; }
 async function loadReport() {
-  if (!DPIN) return; const [a, c] = rangeOf(), k = a + '|' + c; DWANT = k; const cu = dGet(k); if (cu) DD = cu;
-  if (DLOAD) return; DLOAD = true; DMSG = '';
-  try { const d = await api('getDashboard', a, c, DPIN); DLOAD = false; dPut(k, d); if (DWANT !== k) return loadReport(); DD = d; }
+  if (!DPIN) return; const [a, c] = rangeOf(), k = a + '|' + c; DWANT = k;
+  if (DLOAD || dGet(k)) return; DLOAD = true; DMSG = ''; const dau = dauDon();
+  try { const d = await api('getDashboard', a, c, DPIN); DLOAD = false; dPut(k, d, dau); if (DWANT !== k) return loadReport(); DD = d; }
   catch (e) { DLOAD = false; if (/PIN|ma_pin_chu/.test(e.message)) { DPIN = ''; LS.del('dash_pin', 'dash_cache'); DD = null; pinErr = e.message; } else DMSG = 'Chưa tải được số mới: ' + e.message; }
   if (route === 'bao-cao' && !modal) again('nen');
 }
@@ -109,11 +134,11 @@ function stock() {   // còn đủ bán bao lâu, theo tốc độ 30 ngày qua
 }
 function pReport() {
   if (!DPIN) return head('Báo cáo') + keypad(true) + nav(3);
-  const [a, c] = rangeOf(), d = DD, top = `<div class="chips">${RGS.map((x, i) => b(x, 'rg:' + i, 'chip ' + (i === RG ? 'on' : ''))).join('')}</div>`;
-  if (!d || d.range.fromIso !== a || d.range.toIso !== c) return head('Báo cáo') + top + `<main class="list">${DMSG ? empty('Chưa tải được', esc(DMSG), b('Thử lại', 'rg:' + RG)) : '<div class="spinner"></div><p class="center meta">Đang tính số liệu…</p>'}</main>` + nav(3);
+  const [a, c] = rangeOf(), d = soLieu(a, c), top = `<div class="chips">${RGS.map((x, i) => b(x, 'rg:' + i, 'chip ' + (i === RG ? 'on' : ''))).join('')}</div>`;
+  if (!d) return head('Báo cáo') + top + `<main class="list">${DMSG ? empty('Chưa tải được', esc(DMSG), b('Thử lại', 'rg:' + RG)) : '<div class="spinner"></div><p class="center meta">Đang tính số liệu…</p>'}</main>` + nav(3);
   const u = d.cur, p = d.prev, o = inR(a, c), kpi = (t, v, s) => `<div class="kpi"><span>${t}</span><b>${v}</b><p>${s}</p></div>`;
   return head('Báo cáo', icon('pin', 'lock', 'Khóa báo cáo', 'soft')) + top + `<main class="list"><div class="cards">
-    ${DMSG ? `<p class="neg px">${esc(DMSG)}</p>` : ''}<section class="rp hero2"><span>Doanh thu ${RG === 4 ? '' : RGS[RG].toLowerCase() + ', '}${a === c ? dm(a) : dm(a) + ' đến ' + dm(c)}</span><div class="huge">${money(u.rev)}</div><p>${hon(u.rev, p.rev)}</p></section>
+    <section class="rp hero2"><span>Doanh thu ${RG === 4 ? '' : RGS[RG].toLowerCase() + ', '}${a === c ? dm(a) : dm(a) + ' đến ' + dm(c)}</span><div class="huge">${money(u.rev)}</div><p>${hon(u.rev, p.rev)}</p></section>
     <div class="kpis">${kpi('Số đơn', fmt(u.orders), hon(u.orders, p.orders))}${kpi('Trung bình mỗi đơn', money(u.aov), hon(u.aov, p.aov))}${kpi('Còn phải thu', money(u.receivable), `<span class="meta">${u.receivableCount} đơn chưa giao</span>`)}${kpi('Khách mới', fmt(u.newCus), `<span class="meta">trong ${u.customers} khách mua</span>`)}</div>
     ${byDay(a, c)}${stock()}${months(d)}${channels(d)}${products(d)}${sizes(o)}${combos(o)}${heat(d)}${newOld(d)}${categories(d)}${people(d)}${regions(d)}
     <p class="meta px">Cập nhật ${esc(d.updated)}. Doanh thu gồm phí ship và phần chưa thu, không tính đơn hủy${u.cancel ? ` (${u.cancel} đơn hủy)` : ''}.</p></div></main>` + nav(3);

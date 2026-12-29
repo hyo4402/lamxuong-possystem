@@ -60,7 +60,9 @@ function oKhoang() {
 /* ---------- Ảnh ---------- */
 const IMG = {};
 const initials = s => String(s).trim().split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase();
-const pic = (img, name, c = '') => `<div class="art ${c}">${img ? `<img loading="lazy" alt="" src="${esc(img.src)}" data-alt="${esc(img.alt || '')}" data-ref="${esc(img.ref)}" data-name="${esc(name)}" onerror="imgErr(this)">` : `<i>${esc(initials(name))}</i>`}</div>`;
+/* Ảnh Drive: xin thẳng bản JPEG 300px (~22KB). Để mặc định thì ảnh gốc PNG về tới 100-210KB. Phải khớp photo() ở sw.js */
+const nhe = img => /^[-\w]{20,}$/.test(img.ref) ? 'https://lh3.googleusercontent.com/d/' + img.ref + '=w300-rj-l80' : img.src;
+const pic = (img, name, c = '') => `<div class="art ${c}">${img ? `<img loading="lazy" alt="" src="${esc(nhe(img))}" data-alt="${esc(nhe(img) === img.src ? img.alt || '' : img.src)}" data-ref="${esc(img.ref)}" data-name="${esc(name)}" onerror="imgErr(this)">` : `<i>${esc(initials(name))}</i>`}</div>`;
 function imgErr(el) {
   if (el.dataset.alt) { const a = el.dataset.alt; el.dataset.alt = ''; el.src = a; return; }
   const ref = el.dataset.ref, thua = () => { const i = document.createElement('i'); i.textContent = initials(el.dataset.name); i._s = el._s; el.replaceWith(i); };
@@ -510,7 +512,7 @@ async function loadOrders() {
     if (HAS && (seq !== SEQ || LXQ.count())) { if (LXQ.count()) AGAIN = true; else loadOrders(); return syncBar(); }   // vừa sửa đơn trong lúc tải: danh sách này đã cũ
     const raw = JSON.stringify(d || []), same = HAS && raw === ORD_RAW;
     ORDERS = d || []; ORD_RAW = raw; HAS = true; ORD_AT = Date.now(); LS.put('orders_cache', '{"t":' + ORD_AT + ',"d":' + raw + '}'); syncBar();
-    if (!same && !modal && ['don-hang', ...CAL, 'chi-tiet'].includes(route)) again('nen');
+    if (!same && !modal && ['don-hang', ...CAL, 'chi-tiet', 'bao-cao'].includes(route)) again('nen');
   } catch (e) {
     LO = false; if (/Sai mã PIN/.test(e.message)) return needPin(e.message);
     OLD = HAS ? 'Chưa tải được đơn mới, đang xem bản lúc ' + new Date(ORD_AT).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : 'Chưa tải được đơn: ' + e.message; syncBar();

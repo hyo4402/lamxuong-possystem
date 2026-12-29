@@ -1,8 +1,8 @@
 /* Giao diện: trả ngay bản đã lưu, đồng thời tải bản mới ngầm cho lần mở sau.
    Sửa bất kỳ file giao diện nào thì TĂNG SỐ ở CACHE để mọi máy nhận trọn bộ mới cùng lúc.
    Dữ liệu đơn hàng (Apps Script) KHÔNG đi qua đây. */
-const CACHE = 'moi-v6', IMGS = 'lx-img';   // tên không bắt đầu bằng lx-: sw của app cũ xóa các bộ lx- khác
-const SHELL = ['./', 'kieu.css', 'loi.js', 'man.js', 'bill.js', 'baocao.js', 'chay.js', 'logo.jpg', '../manifest.webmanifest', '../config.js', '../bridge.js', '../icons/icon-180.png', '../icons/icon-192.png'];
+const CACHE = 'moi-v7', IMGS = 'lx-img';   // tên không bắt đầu bằng lx-: sw của app cũ xóa các bộ lx- khác
+const SHELL = ['./', 'kieu.css', 'loi.js', 'man.js', 'bill.js', 'tinhbc.js', 'baocao.js', 'chay.js', 'logo.jpg', '../manifest.webmanifest', '../config.js', '../bridge.js', '../icons/icon-180.png', '../icons/icon-192.png'];
 const LIBS = /^https:\/\/(unpkg\.com|cdn\.jsdelivr\.net|cdnjs\.cloudflare\.com|fonts\.googleapis\.com|fonts\.gstatic\.com)\//;
 const DRIVE = /^https:\/\/(?:drive\.google\.com\/thumbnail\?(?:.*&)?id=|lh3\.googleusercontent\.com\/d\/)([-\w]{20,})/;
 
@@ -15,7 +15,7 @@ self.addEventListener('fetch', e => {
   if (r.method !== 'GET') return;
   if (new URL(r.url).origin === location.origin) e.respondWith(page(e, r));
   else if (LIBS.test(r.url)) e.respondWith(lib(r));
-  else if (r.destination === 'image' && DRIVE.test(r.url)) e.respondWith(photo(r));
+  else if (r.destination === 'image' && DRIVE.test(r.url)) e.respondWith(photo(e, r));
 });
 
 async function page(e, r) {
@@ -32,14 +32,14 @@ async function lib(r) {
   if (res.ok || res.type === 'opaque') await c.put(r, res.clone());
   return res;
 }
-/* Ảnh sản phẩm: lấy bản nhẹ (webp) một lần rồi giữ trên máy. Lỗi thì để trình duyệt tải như cũ. */
-async function photo(r) {
-  const url = 'https://lh3.googleusercontent.com/d/' + r.url.match(DRIVE)[1] + '=w300-rw';
-  const c = await caches.open(IMGS), old = await c.match(url);
+/* Ảnh sản phẩm: lấy bản nhẹ (JPEG ~22KB) một lần rồi giữ trên máy; có sẵn bản cũ (-rw) thì dùng luôn. Lỗi thì để trình duyệt tải như cũ. */
+async function photo(e, r) {
+  const goc = 'https://lh3.googleusercontent.com/d/' + r.url.match(DRIVE)[1], url = goc + '=w300-rj-l80';
+  const c = await caches.open(IMGS), old = await c.match(url) || await c.match(goc + '=w300-rw');
   if (old) return old;
   try {
     const res = await fetch(url, { mode: 'cors', credentials: 'omit' });
-    if (res.ok && /^image\//.test(res.headers.get('content-type') || '')) { await c.put(url, res.clone()); return res; }
+    if (res.ok && /^image\//.test(res.headers.get('content-type') || '')) { e.waitUntil(c.put(url, res.clone()).catch(() => {})); return res; }
   } catch (err) {}
   return fetch(r);
 }
