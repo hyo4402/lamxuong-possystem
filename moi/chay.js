@@ -1,7 +1,7 @@
 /* App mới · nối nút bấm với màn hình, và khởi động */
 const PAGES = { 'tao-don': () => rong() ? pBan() : pShop(), 'them-mon': () => rong() ? pBan() : pShop(), gio: () => rong() ? pBan() : pReview(), 'sua-don': () => rong() ? pBan() : pReview(), bill: pBill, lich: pCal, 'lich-tuan': pCal, 'lich-ngay': pCal, 'don-hang': pOrders, 'chi-tiet': pDetail, 'bao-cao': pReport, pin: pPin };
 const AFTER = { bill: afterBill, 'bao-cao': () => { if (DPIN && !(DD && DWANT === rangeOf().join('|') && Date.now() - DAT < 60000)) { DAT = Date.now(); loadReport(); } } };
-let DAT = 0;
+let DAT = 0, RK = {};
 const ACT = {
   nav(r) { if (E && Object.keys(changes()).length) return confirmBox('Bỏ các thay đổi?', 'Bạn đang sửa đơn mà chưa lưu.', 'leave:' + r, 'Bỏ', 'Sửa tiếp'); ACT.leave(r); }, leave(r) { E = null; if (r === 'lich') LATE = false; go(r); },
   go(r, x) { go(r); }, close: closeSheet, quick, parse() { const t = $('#raw').value.trim(); if (!t) return $('#raw').focus(); fillQuick(t); },
@@ -36,7 +36,7 @@ const ACT = {
   destroy() { const ma = arg; SEQ++; ORDERS = ORDERS.filter(o => o.ma !== ma); keepOrders(); LXQ.del(ma); syncBar(); go(BACK, true); toast('Đã xóa đơn ' + ma); },
   pay() { const o = findOrder(arg); sheet('Khách trả thêm', `<div class="stack"><p>Còn thu <b>${money(o.conlai)}</b>. Khách chuyển khoản bằng mã QR thì app tự ghi, đừng nhập lại ở đây.</p>${field('Số tiền vừa nhận (đ)', 'extra', o.conlai, 'money')}</div>`, b('Đã nhận tiền', 'paid', 'primary full')); },
   paid() { const o = findOrder(arg), n = num($('#overlay [data-field="extra"]').value); if (!n || n > o.conlai) return toast('Số tiền phải từ 1đ đến ' + money(o.conlai), '', '', true); const coc = o.coc + n; push({ ...o, coc, conlai: Math.max(0, o.tong - coc), ttt: coc >= o.tong ? 'Đã thanh toán' : 'Đã cọc' }, { coc, cocCu: o.coc }); closeSheet(); again(); toast('Đã ghi nhận ' + money(n)); },
-  filter: filterSheet, fst(i) { F.st = ['', ...STS][i]; filterSheet(); }, fby(k) { F.by = k; filterSheet(); },
+  filter() { moKhoang(() => F, filterSheet, false); }, fst(i) { F.st = ['', ...STS][i]; filterSheet(); }, fby(k) { F.by = k; filterSheet(); },
   applyF() { if (F.a && F.b && F.a > F.b) [F.a, F.b] = [F.b, F.a]; LIM = 25; closeSheet(); again(); $('main').scrollTop = 0; }, clearF() { F = { st: '', by: 'ngay', a: '', b: '' }; OQ = ''; LIM = 25; closeSheet(); again(); }, moreO() { LIM += 25; again(); }, ov(i) { OV = +i; LS.set('moi_ov', OV); LIM = 25; again(); $('main').scrollTop = 0; }, sort(k) { SORT = SORT.k !== k ? { k, d: 1 } : SORT.d > 0 ? { k, d: -1 } : { k: '', d: 1 }; again(); },
   // lịch
   view(i) { LATE = false; go(CAL[i], true); }, day(d) { DAY = d; LATE = false; again(); $('.cards').scrollTop = 0; }, late() { LATE = !LATE; again(); $('.cards').scrollTop = 0; }, all() { ALL = !ALL; LATE = false; again(); },
@@ -44,8 +44,10 @@ const ACT = {
   // bill
   png(e) { exportBill('png', e); }, pdf(e) { exportBill('pdf', e); }, share(e) { exportBill('share', e); }, drive: saveDrive,
   // báo cáo, PIN
-  rg(i) { i = +i; if (i === 4) { const [a, c] = rangeOf(); return sheet('Chọn khoảng ngày', `<div class="stack">${field('Từ ngày', 'ra', a, 'date')}${field('Đến ngày', 'rb', c, 'date')}</div>`, b('Xem báo cáo', 'rgo', 'primary full')); } RG = i; DAT = 0; again(); },
-  rgo() { let a = $('#overlay [data-field="ra"]').value, c = $('#overlay [data-field="rb"]').value; if (!a || !c) return toast('Chọn đủ hai ngày'); if (a > c) [a, c] = [c, a]; CA = a; CB = c; RG = 4; DAT = 0; closeSheet(); again(); },
+  rg(i) { i = +i; if (i === 4) { const [a, c] = rangeOf(); RK = { a, b: c }; return moKhoang(() => RK, () => sheet('Chọn ngày xem báo cáo', `<div class="stack">${oKhoang()}</div>`, b('Xem báo cáo', 'rgo', 'primary full'), 'rk'), true); } RG = i; DAT = 0; again(); },
+  rgo() { CA = RK.a; CB = RK.b; RG = 4; DAT = 0; closeSheet(); again(); },
+  kmo() { KN.mo = !KN.mo; KN.ve(); }, kthang(n) { KN.th = doiThang(KN.th, n); KN.ve(); }, knhanh(a, z) { Object.assign(KN.o(), { a, b: z }); KN.cho = false; KN.th = z.slice(0, 8) + '01'; KN.ve(); },
+  kngay(d) { const o = KN.o(); if (KN.cho) { if (d < o.a) o.a = d; else o.b = d; KN.cho = false; } else { o.a = o.b = d; KN.cho = true; } KN.ve(); },
   tm(i) { TM = +i; again(); }, lock() { DPIN = ''; DD = null; LS.del('dash_pin', 'dash_cache'); pinErr = ''; pin = ''; again(); }, pin: pinKey
 };
 document.addEventListener('click', e => {
@@ -59,14 +61,32 @@ document.addEventListener('click', e => {
   }
   const t = e.target.closest('[data-ma]'); if (t && !e.target.closest('a') && !String(getSelection())) ACT.detail(t.dataset.ma);
 });
+/* Lịch chọn ngày trên máy tính */
+document.addEventListener('focusin', e => { if (e.target.classList.contains('ngay')) moNgay(e.target); });
+document.addEventListener('click', e => { if (!NG && e.target.classList.contains('ngay')) moNgay(e.target); });
+document.addEventListener('focusout', e => { if (NG && NG.el === e.target) dongNoi(); });
+document.addEventListener('scroll', e => { if (NG && e.target.contains && e.target.contains(NG.el)) veNoi(); }, true);
+window.addEventListener('resize', () => { if (NG) veNoi(); });
+document.addEventListener('mousedown', e => { if (NG && NG.ds && !e.target.closest('#noi')) dongNoi(); });
+$('#noi').addEventListener('mousedown', e => e.preventDefault());   // con trỏ vẫn ở ô ngày
+$('#noi').addEventListener('click', e => {
+  const x = e.target.closest('[data-ng]'); if (!x || !NG) return; const g = x.dataset.ng, el = NG.el;
+  if (NG.ds) { const { ds, xong } = NG; dongNoi(); return xong(ds[+g]); }
+  if (g === '1' || g === '-1') { NG.th = doiThang(NG.th, g); return veNoi(); }
+  el.value = g ? dmy(g) : ''; dongNoi(); el.dispatchEvent(new Event('change', { bubbles: true }));
+});
+document.addEventListener('keydown', e => {
+  if (!NG || !NG.ds) return; const l = [...document.querySelectorAll('#noi button')], i = l.indexOf(document.activeElement);
+  if (e.key === 'Escape') dongNoi(); if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); l[(i + (e.key === 'ArrowDown' ? 1 : l.length - 1) + l.length) % l.length].focus(); }
+});
 /* Bảng đơn: ô chọn (trạng thái, kênh, ngày…) bấm 1 lần là mở, ô chữ bấm 2 lần như Google Sheet */
 document.addEventListener('click', e => {
-  const td = e.target.closest('.bang td'); if (!td || (ED && ED.td === td)) return; document.querySelectorAll('.bang .o').forEach(x => x.classList.remove('o')); td.classList.add('o'); CHON = (td.parentNode.dataset.row || '') + (td.dataset.c || '');
+  const td = e.target.closest('.bang td'); if (!td || (ED && ED.td === td) || e.target.closest('button')) return; document.querySelectorAll('.bang .o').forEach(x => x.classList.remove('o')); td.classList.add('o'); CHON = (td.parentNode.dataset.row || '') + (td.dataset.c || '');
   if (['st', 'kenh', 'tt', 'hen'].includes(td.dataset.c)) moO(td);
 });
 document.addEventListener('dblclick', e => { const td = e.target.closest('.bang td'); if (td) moO(td); });
 document.addEventListener('focusout', e => { if (ED && ED.td.contains(e.target) && document.hasFocus()) dongO(true); });
-document.addEventListener('change', e => { if (ED && ED.td.contains(e.target) && (e.target.tagName === 'SELECT' || (e.target.type === 'date' && !ED.phim))) dongO(true); });   // ngày: chọn trên lịch thì lưu ngay, gõ phím thì chờ Enter hoặc bấm ra ngoài
+document.addEventListener('change', e => { if (ED && ED.td.contains(e.target) && (e.target.tagName === 'SELECT' || e.target.classList.contains('ngay') || (e.target.type === 'date' && !ED.phim))) dongO(true); });   // ngày: chọn trên lịch thì lưu ngay, gõ phím thì chờ Enter hoặc bấm ra ngoài
 document.addEventListener('keydown', e => { if (!ED || !ED.td.contains(e.target)) return; ED.phim = true; if (e.key === 'Escape') dongO(false); if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.target.tagName !== 'SELECT') { e.preventDefault(); dongO(true); } });
 document.addEventListener('mouseover', e => { const t = e.target.closest('[data-tip]'); if (t && matchMedia('(hover: hover)').matches) t.closest('.ch').querySelector('.read').textContent = t.dataset.tip; });
 document.addEventListener('focusin', e => { if (e.target.classList.contains('tien')) setTimeout(() => e.target.select(), 0); });
@@ -76,15 +96,20 @@ function tienGo(el) {   // tự thêm dấu chấm hàng nghìn, giữ vị trí
 }
 function onInput(e) {
   const el = e.target, k = el.dataset.field;
-  if (el.id === 'q') { Q = el.value; $('.gallery').innerHTML = gallery(); $('main').scrollTop = 0; return; }
+  if (el.id === 'q') { Q = el.value; ve($('.gallery'), gallery()); $('main').scrollTop = 0; return; }
   if (el.id === 'oq') { OQ = el.value; LIM = 25; $('#cards').innerHTML = orderBody(); $('main').scrollTop = 0; return; }
   if (!k) return; const tien = el.classList.contains('tien'); if (tien && e.type === 'input') tienGo(el);
-  const v = tien ? num(el.value) : el.value;
-  if (O.contains(el)) { if (k === 'selPrice') { SEL.price = v; $('#selSum').textContent = money(v * SEL.qty); } if (k === 'selNote') SEL.note = v; if (k === 'fa') F.a = v; if (k === 'fb') F.b = v; if ($('#fgo')) $('#fgo').textContent = 'Xem ' + listed().length + ' đơn'; return; }
+  const ng = el.classList.contains('ngay'); let v = tien ? num(el.value) : el.value;
+  if (ng) {   // đang gõ dở thì chờ, gõ xong mới nhận
+    if (e.type === 'input' && v && !/^\d{1,2}\/\d{1,2}\/\d{4}$/.test(v)) return;
+    v = docNgay(v, k === 'hen'); if (e.type === 'change') { if (v === null) toast('Ngày chưa đúng, gõ kiểu 31/12/2026', '', '', true); else el.value = v ? dmy(v) : ''; } if (v === null) { if (e.type === 'change') el.value = ''; v = ''; }
+    if (NG && NG.el === el && v) dongNoi();   // gõ đủ ngày rồi thì cất lịch, khỏi che nút Lưu
+  }
+  if (O.contains(el)) { if (k === 'selPrice') { SEL.price = v; $('#selSum').textContent = money(v * SEL.qty); } if (k === 'selNote') SEL.note = v; return; }
   const o = cur();
   if (k.includes('.')) { const [f, i] = k.split('.'); if (o.items[i]) o.items[i][f] = v; }
   else {
-    if (o[k] === v) return; o[k] = v; if (o.auto && ['ten', 'dc', 'kenh'].includes(k)) o.auto[k] = false;
+    if (o[k] === v && !(ng && e.type === 'change')) return; o[k] = v; if (o.auto && ['ten', 'dc', 'kenh'].includes(k)) o.auto[k] = false;
     if (k === 'sdt' || k === 'ten') { suggest(k); if (k === 'sdt') $('#acten').innerHTML = ''; else $('#acsdt').innerHTML = ''; }
     if (k === 'sdt' && !E) phoneChanged();
     if (k === 'diem') { const m = calcNew(D).maxPts; if (v > m) { o.diem = m; el.value = fmt(m); } }

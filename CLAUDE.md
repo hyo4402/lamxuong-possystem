@@ -41,6 +41,8 @@ Từ 28/12/2026 đây là app chính. `index.html`, `lich.html`, `don.html`, `ba
 - Chiều cao khung app do `fit()` đo từ `visualViewport`, **đừng dùng `100dvh`** trên điện thoại: máy Samsung của chủ shop bị đẩy nút Lưu ra ngoài màn hình (28/12/2026). Menu dưới hiện ở mọi màn.
 - Từ 960px (`WIDE`/`rong()` trong `man.js`, khớp `@media` trong `kieu.css`) là bố cục máy tính: menu bên trái, `pBan()` đặt sản phẩm và đơn cạnh nhau (các màn tao-don, gio, them-mon, sua-don dùng chung), lịch có tên khách trong ô ngày. Trong `pBan()` có 2 thẻ `main`, `$('main')` là danh sách sản phẩm.
 - Đơn hàng có 2 kiểu xem Thẻ / Bảng (`moi_ov`, mặc định Bảng trên máy tính). Bảng (`COLS`, `table()`) theo thứ tự cột và màu trạng thái của tab `DonHang`; sửa ngay trong ô qua `push()`; món, tiền, SĐT chỉ sửa ở màn Sửa đơn vì phải tính lại.
+- Ô ngày: máy tính (`CHUOT`) dùng ô chữ `.ngay` + lịch riêng trong khung nổi `#noi` (dd/mm/yyyy, tiếng Việt) vì lịch của Chrome theo ngôn ngữ trình duyệt; giá trị đọc qua `docNgay()`. Điện thoại vẫn `type=date`. Bộ lọc và báo cáo dùng 1 ô `oKhoang()` cho cả 1 ngày lẫn khoảng ngày, trên mọi máy.
+- Vẽ lại màn/tấm trượt phải qua `ve()` / `sheet(…, id)`: giữ ảnh cũ và không chạy lại hiệu ứng trượt.
 - Màu trong nút chọn chỉ là chữ từ cột Màu / Mẫu, không vẽ chấm màu. Ảnh của màu chỉ dùng khi màu đó có ảnh riêng (`ownImg`).
 - `comboCalc`, `loyaltyCalc`, `readQuick`, QR có bản sao trong `moi/`: sửa ở app cũ hay `Code.gs` thì sửa cả đây.
 

@@ -18,11 +18,44 @@ const searchBox = (id, v, ph) => `<div class="search">${ic('search')}<input type
 /* Link dài trong ghi chú rút gọn thành "Mở link ..." */
 const links = t => String(t).split(/["“”]?(https?:\/\/[^\s"“”<>]+)["“”]?/).map((x, i) => i % 2 ? `<a class="lk" href="${esc(x)}" target="_blank" rel="noopener">Mở link ${esc(x.split('/')[2])}</a>` : esc(x)).join('');
 function field(label, k, val, type = 'text', ph = '', extra = '') {
+  if (type === 'date' && CHUOT) return `<label>${label}${oNgay(val, `data-field="${k}" ${extra}`)}</label>`;
   const at = `data-field="${k}" placeholder="${esc(ph)}" ${extra}`;
   return `<label>${label}${type === 'area' ? `<textarea rows="2" ${at}>${esc(val)}</textarea>` : `<input ${at} type="${type === 'money' ? 'text' : type}" ${type === 'money' ? 'inputmode="numeric" maxlength="12" class="tien"' : 'autocomplete="off"'} value="${type === 'money' ? (val ? fmt(val) : '') : esc(val)}">`}</label>`;
 }
 const select = (label, k, val, arr, none) => `<label>${label}<select data-field="${k}">${none ? `<option value="">${none}</option>` : ''}${(val && !arr.includes(val) ? [val, ...arr] : arr).map(x => `<option ${val === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></label>`;
 const stepper = (n, a) => `<div class="stepper">${icon('minus', a + ':-1', 'Bớt một')}<b>${n}</b>${icon('plus', a + ':1', 'Thêm một')}</div>`;
+
+/* ---------- Chọn ngày trên máy tính: lịch tiếng Việt, ngày/tháng/năm. Điện thoại vẫn dùng lịch có sẵn của máy ---------- */
+const CHUOT = matchMedia('(pointer: fine)').matches;
+const oNgay = (v, at = '') => `<input type="text" class="ngay" inputmode="numeric" maxlength="10" autocomplete="off" placeholder="ngày/tháng/năm" value="${v ? dmy(v) : ''}" ${at}>`;
+function docNgay(t, toi) {   // "5/1", "5-1-27", "05/01/2027" -> 2027-01-05; sai thì trả null. toi = ngày hẹn: thiếu năm mà đã qua lâu thì hiểu là năm sau
+  t = String(t).trim(); if (!t) return ''; const m = t.match(/^(\d{1,2})[\/\-. ](\d{1,2})(?:[\/\-. ](\d{2}|\d{4}))?$/) || t.match(/^(\d\d)(\d\d)(\d{4})$/); if (!m) return null;
+  let y = m[3] ? +m[3] + (m[3].length < 3 ? 2000 : 0) : +today().slice(0, 4); const f = n => y + '-' + m[2].padStart(2, '0') + '-' + m[1].padStart(2, '0');
+  if (!m[3] && toi && f() < shift(today(), -60)) y++;
+  const s = f(), d = new Date(y, m[2] - 1, +m[1]); return y > 2019 && y < 2100 && d.getMonth() === m[2] - 1 && d.getDate() === +m[1] ? s : null;
+}
+const luoiNgay = (th, nut) => { const [y, m] = th.split('-').map(Number), n = new Date(y, m, 0).getDate(); return `<div class="luoi">${['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'].map(x => `<small>${x}</small>`).join('')}${'<span></span>'.repeat(wd(th))}${Array.from({ length: n }, (_, i) => nut(shift(th, i), i + 1)).join('')}</div>`; };
+const tenThang = th => `Tháng ${+th.slice(5, 7)}, ${th.slice(0, 4)}`, doiThang = (th, n) => { const [y, m] = th.split('-').map(Number); return iso(new Date(y, m - 1 + +n, 1)); };
+/* Khung nổi #noi: lịch của 1 ô ngày { el, th }, hoặc danh sách chọn của ô trong bảng { el, ds, v, xong } */
+let NG = null;
+function moNgay(el) { NG = { el, th: (docNgay(el.value) || today()).slice(0, 8) + '01' }; veNoi(); }
+function dongNoi() { NG = null; $('#noi').innerHTML = ''; $('#noi').className = ''; }
+function veNoi() {
+  const { el, th, ds } = NG, box = $('#noi'), chon = ds ? '' : docNgay(el.value), nut = (g, t, c = '') => `<button type="button" data-ng="${g}" class="${c}">${t}</button>`;
+  box.className = ds ? 'ds' : ''; box.innerHTML = ds ? ds.map((x, i) => nut(i, (NG.st ? `<span class="tt${STS.indexOf(x)}">${esc(x)}</span>` : `<span>${esc(x) || 'Để trống'}</span>`) + (x === NG.v ? ic('check') : ''), x === NG.v ? 'chon' : '')).join('')
+    : `<div class="pair">${nut('-1', ic('left'))}<b>${tenThang(th)}</b>${nut('1', ic('right'))}</div>${luoiNgay(th, (d, i) => nut(d, i, (d === chon ? 'chon ' : '') + (d === today() ? 'nay' : '')))}<div class="pair nhanh">${nut(today(), 'Hôm nay')}${nut(shift(today(), 1), 'Mai')}${nut('', 'Bỏ ngày')}</div>`;
+  const r = el.getBoundingClientRect(), h = box.offsetHeight; box.style.left = Math.max(8, Math.min(r.left, innerWidth - box.offsetWidth - 8)) + 'px';
+  box.style.top = (r.bottom + h + 12 > innerHeight && r.top > h + 12 ? r.top - h - 6 : Math.max(8, Math.min(r.bottom + 6, innerHeight - h - 8))) + 'px';
+}
+/* Một ô chọn 1 ngày hoặc cả khoảng (bộ lọc, báo cáo). KN.o() = nơi giữ a, b; KN.ve = vẽ lại tấm trượt */
+let KN = null;
+const moKhoang = (o, ve, mo) => { KN = { o, ve, mo, cho: false, th: (o().b || today()).slice(0, 8) + '01' }; ve(); };
+function oKhoang() {
+  const { a, b: z } = KN.o(), t = today(), chu = !a && !z ? 'Tất cả các ngày' : a === z ? dayName(a) + ', ' + dmy(a) : (a ? dmy(a) : '…') + ' đến ' + (z ? dmy(z) : '…'), nhanh = [['Hôm nay', t, t], ['7 ngày qua', shift(t, -6), t], ['Tháng này', t.slice(0, 8) + '01', shift(doiThang(t, 1), -1)]];
+  return b(ic('cal') + `<span class="grow">${chu}</span>` + ic(KN.mo ? 'close' : 'right'), 'kmo', 'okhoang full ' + (KN.mo ? 'mo' : ''), `aria-expanded="${!!KN.mo}"`) + (KN.mo ? `<div class="lichk"><div class="pair">${icon('left', 'kthang:-1', 'Tháng trước')}<b>${tenThang(KN.th)}</b>${icon('right', 'kthang:1', 'Tháng sau')}</div>
+    ${luoiNgay(KN.th, (d, i) => b(i, 'kngay:' + d, (d === a || d === z ? 'chon ' : a && z && d > a && d < z ? 'giua ' : '') + (d === a && a !== z ? 'dau ' : '') + (d === z && a !== z ? 'cuoi ' : '') + (d === t ? 'nay' : '')))}
+    <p class="meta center">${KN.cho ? 'Bấm thêm ngày cuối nếu muốn lấy cả khoảng' : 'Bấm 1 ngày, hoặc bấm ngày đầu rồi ngày cuối'}</p><div class="three">${nhanh.map(([n, x, y]) => b(n, 'knhanh:' + x + ':' + y, 'btn ' + (a === x && z === y ? 'selected' : ''))).join('')}</div></div>` : '');
+}
 
 /* ---------- Ảnh ---------- */
 const IMG = {};
@@ -30,10 +63,18 @@ const initials = s => String(s).trim().split(/\s+/).slice(0, 2).map(w => w[0] ||
 const pic = (img, name, c = '') => `<div class="art ${c}">${img ? `<img loading="lazy" alt="" src="${esc(img.src)}" data-alt="${esc(img.alt || '')}" data-ref="${esc(img.ref)}" data-name="${esc(name)}" onerror="imgErr(this)">` : `<i>${esc(initials(name))}</i>`}</div>`;
 function imgErr(el) {
   if (el.dataset.alt) { const a = el.dataset.alt; el.dataset.alt = ''; el.src = a; return; }
-  const ref = el.dataset.ref, thua = () => { el.outerHTML = `<i>${esc(initials(el.dataset.name))}</i>`; };
+  const ref = el.dataset.ref, thua = () => { const i = document.createElement('i'); i.textContent = initials(el.dataset.name); i._s = el._s; el.replaceWith(i); };
   if (!ref || el.dataset.tried) return thua();
   el.dataset.tried = 1;
   if (IMG[ref]) el.src = IMG[ref]; else api('getImageData', ref).then(d => { if (!d) return thua(); IMG[ref] = d; el.src = d; }, thua);
+}
+
+/* Thay nội dung nhưng giữ lại các ảnh đã hiện, để ảnh không nháy mỗi lần vẽ lại */
+function ve(el, html) {
+  const cu = {}; el.querySelectorAll('.art img, .art i').forEach(x => { if (x._s) (cu[x._s] = cu[x._s] || []).push(x); });
+  el.innerHTML = html;
+  el.querySelectorAll('.art img').forEach(x => { const s = x.outerHTML, c = cu[s] && cu[s].shift(); if (c) x.replaceWith(c); else x._s = s; });
+  if (NG && !NG.el.isConnected) dongNoi();
 }
 
 /* ---------- Thông báo, tấm trượt, chuyển màn ---------- */
@@ -43,10 +84,14 @@ function toast(t, act = '', name = '', err = false) {
   toastT = setTimeout(() => { T.innerHTML = ''; }, act || err ? 6000 : 2800);
 }
 function sheet(title, html, foot = '', id = 'x') {
-  modal = id; V.inert = true;
-  O.innerHTML = `<section role="dialog" aria-modal="true" aria-label="${esc(title)}" class="sheet"><div class="bar"><h2>${esc(title)}</h2>${icon('close', 'close', 'Đóng')}</div><div class="scroll">${html}</div>${foot ? `<footer>${foot}</footer>` : ''}</section>`;
+  const mo = $('#overlay .sheet'), lai = mo && id !== 'x' && modal === id; modal = id; V.inert = true;
+  const h = `<section role="dialog" aria-modal="true" aria-label="${esc(title)}" class="sheet"><div class="bar"><h2>${esc(title)}</h2>${icon('close', 'close', 'Đóng')}</div><div class="scroll">${html}</div>${foot ? `<footer>${foot}</footer>` : ''}</section>`;
+  if (!lai) return ve(O, h);
+  const y = $('.sheet .scroll').scrollTop, a = document.activeElement, k = mo.contains(a) && a.dataset.do;   // đang mở sẵn (chọn màu, bộ lọc): chỉ thay ruột, khung đứng yên
+  const t = document.createElement('template'); t.innerHTML = h; ve(mo, t.content.firstElementChild.innerHTML); $('.sheet .scroll').scrollTop = y;
+  const n = k && [...mo.querySelectorAll('[data-do]')].find(x => x.dataset.do === k); if (n) n.focus({ preventScroll: true });
 }
-function closeSheet() { O.innerHTML = ''; modal = ''; V.inert = false; SEL = null; }
+function closeSheet() { O.innerHTML = ''; if (NG && !NG.el.isConnected) dongNoi(); modal = ''; V.inert = false; SEL = null; }
 const confirmBox = (title, copy, act, label, no = 'Quay lại') => sheet(title, `<p>${copy}</p>`, `<div class="two">${b(no, 'close')}${b(label, act, 'primary red')}</div>`);
 /* Máy tính: menu bên trái, sản phẩm và đơn nằm cạnh nhau. Số 960 phải khớp @media trong kieu.css */
 const WIDE = matchMedia('(min-width: 960px)'), rong = () => WIDE.matches;
@@ -68,13 +113,14 @@ function render(r) {
   if (route === 'sua-don' && !(E && E.ma === arg) && !startEdit(arg)) route = 'don-hang';
   if (route === 'them-mon' && !E) route = 'tao-don';
   if (!['sua-don', 'them-mon'].includes(route)) E = null;
-  V.innerHTML = trang(); fit();
+  ve(V, trang()); fit();
   if (AFTER[route]) AFTER[route]();
 }
 function again(nen) {   // vẽ lại, giữ chỗ đang cuộn. nen = tải ngầm xong: đang gõ thì để yên
+  if (nen && NG) return;
   if (nen && V.contains(document.activeElement) && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) && document.activeElement.type !== 'search') return;
   const CU = 'main, #cal .top, #cal .cards', cu = [...V.querySelectorAll(CU)].map(e => [e.scrollTop, e.scrollLeft]), h = $('.chips'), x = h ? h.scrollLeft : 0;
-  V.innerHTML = trang(); if (AFTER[route]) AFTER[route]();
+  ve(V, trang()); if (AFTER[route]) AFTER[route]();
   V.querySelectorAll(CU).forEach((e, i) => { [e.scrollTop, e.scrollLeft] = cu[i] || [0, 0]; }); if ($('.chips')) $('.chips').scrollLeft = x;
 }
 window.addEventListener('popstate', () => render());
@@ -353,7 +399,7 @@ function listed() {
 }
 function cards() {
   const a = listed(), k = F.by === 'hen' && (F.a || F.b) ? 'hen' : 'ngay', n = {}; a.forEach(o => { n[o[k]] = (n[o[k]] || 0) + 1; });
-  const loc = [F.st, F.a || F.b ? (F.by === 'hen' ? 'giao ' : 'đặt ') + (F.a ? dm(F.a) : '…') + ' đến ' + (F.b ? dm(F.b) : '…') : ''].filter(Boolean).join(', ');
+  const loc = [F.st, F.a || F.b ? (F.by === 'hen' ? 'giao ' : 'đặt ') + (F.a && F.a === F.b ? dm(F.a) : (F.a ? dm(F.a) : '…') + ' đến ' + (F.b ? dm(F.b) : '…')) : ''].filter(Boolean).join(', ');
   return (fOn() ? `<div class="pair px"><span><b>${a.length} đơn</b> · ${esc(loc)}</span>${b('Bỏ lọc', 'clearF', 'txt')}</div>` : '') +
     (a.slice(0, LIM).map((o, i, l) => (i && l[i - 1][k] === o[k] ? '' : `<div class="dayHead"><h2>${o[k] ? dayName(o[k]) + ', ' + dm(o[k]) : 'Chưa rõ ngày'}</h2><span>${n[o[k]]} đơn</span></div>`) + ticket(o)).join('') || (HAS ? empty('Không có đơn phù hợp', 'Thử đổi từ khóa hoặc bỏ bộ lọc.', b('Xem tất cả', 'clearF')) : '<div class="spinner"></div>')) + (a.length > LIM ? b('Xem thêm đơn', 'moreO', 'btn full') : '');
 }
@@ -382,13 +428,19 @@ function table() {
 let ED = null;   // ô đang sửa: { td, o, c, phim: đang gõ phím }
 function moO(td) {
   const o = findOrder(td.parentNode.dataset.row), c = COLS.find(x => x.k === td.dataset.c); if (!o || !c || !c.sua || (ED && ED.td === td)) return;
-  const v = o[c.k] || '', ds = { st: STS, kenh: ['', ...LISTS.KENH], tt: LISTS.THANH_TOAN }[c.k]; ED = { td, o, c };
-  td.innerHTML = ds ? `<select aria-label="${c.t}">${(ds.includes(v) ? ds : [v, ...ds]).map(x => `<option ${x === v ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>` : c.k === 'hen' ? `<input type="date" aria-label="${c.t}" value="${esc(v)}">` : `<textarea aria-label="${c.t}">${esc(v)}</textarea>`;
-  const e = td.firstElementChild; e.focus(); if (ds || c.k === 'hen') { try { e.showPicker(); } catch (x) {} } else e.setSelectionRange(e.value.length, e.value.length);
+  const v = o[c.k] || '', cu = td, ds = { st: STS, kenh: ['', ...LISTS.KENH], tt: LISTS.THANH_TOAN }[c.k];
+  if (ds && CHUOT) { NG = { el: cu, ds: ds.includes(v) ? ds : [v, ...ds], v, st: c.k === 'st', xong: x => luuO(td, o, c, x) }; veNoi(); const n = $('#noi .chon'); if (n) n.focus({ preventScroll: true }); return; }
+  ED = { td, o, c };
+  td.innerHTML = ds ? `<select aria-label="${c.t}">${(ds.includes(v) ? ds : [v, ...ds]).map(x => `<option ${x === v ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>` : c.k === 'hen' && CHUOT ? oNgay(v, `aria-label="${c.t}"`) : c.k === 'hen' ? `<input type="date" aria-label="${c.t}" value="${esc(v)}">` : `<textarea aria-label="${c.t}">${esc(v)}</textarea>`;
+  const e = td.firstElementChild; e.focus(); if (e.classList.contains('ngay')) e.select(); else if (ds || c.k === 'hen') { try { e.showPicker(); } catch (x) {} } else e.setSelectionRange(e.value.length, e.value.length);
 }
 function dongO(luu) {
-  if (!ED) return; const { td, c } = ED, e = td.firstElementChild, o = findOrder(ED.o.ma) || ED.o, v = e.value.trim(), cu = String(ED.o[c.k] || '').trim(); ED = null;
-  let n = o; const doi = luu && v !== cu && !(c.k === 'hen' && (e.validity.badInput || (v && !/^20\d\d-/.test(v))));
+  if (!ED) return; const { td, c, o } = ED, e = td.firstElementChild, ng = e.classList.contains('ngay'), v = ng ? docNgay(e.value, true) : e.value.trim(), hong = c.k === 'hen' && e.validity.badInput; ED = null; if (NG) dongNoi();
+  if (luu && v === null) toast('Ngày chưa đúng, gõ kiểu 31/12/2026', '', '', true);
+  luuO(td, o, c, luu && v !== null && !hong && !(c.k === 'hen' && v && !/^20\d\d-/.test(v)) ? v : null);
+}
+function luuO(td, o0, c, v) {   // v = null: bỏ, vẽ lại như cũ
+  const o = findOrder(o0.ma) || o0, doi = v !== null && v !== String(o0[c.k] || '').trim(); let n = o;
   if (doi && c.k === 'st') { td.innerHTML = oBang(o, c); if (v !== STS[4]) return setStatus(o.ma, v); arg = o.ma; return confirmBox('Hủy đơn này?', 'Hàng trong đơn được cộng lại vào kho. Đơn vẫn còn trong danh sách, mở lại lúc nào cũng được.', 'huy', 'Hủy đơn'); }
   if (doi) { n = { ...o, [c.k]: v }; push(n, { [c.k]: v }); toast('Đã sửa ' + c.t.toLowerCase() + ' của ' + (n.ten || n.ma)); }
   td.innerHTML = oBang(n, c);   // chỉ vẽ lại ô này, để cú bấm sang ô khác không bị mất
@@ -396,7 +448,7 @@ function dongO(luu) {
 const orderBody = () => bang() ? table() : cards();
 const pOrders = () => head('Đơn hàng', b(ic('filter') + 'Bộ lọc' + (fOn() ? ' •' : ''), 'filter', 'pill')) + `<div class="x pb row"><div class="grow">${searchBox('oq', OQ, 'Tên, số điện thoại, mã đơn, món')}</div><div class="kieu">${tabs(['Thẻ', 'Bảng'], bang() ? 1 : 0, 'ov')}</div></div><main class="list ${bang() ? 'khung' : ''}"><div class="${bang() ? 'bang' : 'cards'}" id="cards">${orderBody()}</div></main>` + nav(2);
 const filterSheet = () => sheet('Lọc đơn hàng', `<div class="stack"><h3>Trạng thái</h3><div class="two">${['', ...STS].map((s, i) => b((s || 'Tất cả') + (F.st === s ? ic('check') : ''), 'fst:' + i, 'choice ' + (F.st === s ? 'selected' : ''))).join('')}</div>
-  <h3>Khoảng ngày</h3><div class="two">${[['ngay', 'Theo ngày đặt'], ['hen', 'Theo ngày giao']].map(([k, t]) => b(t + (F.by === k ? ic('check') : ''), 'fby:' + k, 'choice ' + (F.by === k ? 'selected' : ''))).join('')}</div><div class="two">${field('Từ ngày', 'fa', F.a, 'date')}${field('Đến ngày', 'fb', F.b, 'date')}</div></div>`, `<div class="two">${b('Bỏ lọc', 'clearF')}${b('Xem ' + listed().length + ' đơn', 'applyF', 'primary', 'id="fgo"')}</div>`, 'filter');
+  <h3>Ngày</h3><div class="two">${[['ngay', 'Theo ngày đặt'], ['hen', 'Theo ngày giao']].map(([k, t]) => b(t + (F.by === k ? ic('check') : ''), 'fby:' + k, 'choice ' + (F.by === k ? 'selected' : ''))).join('')}</div>${oKhoang()}</div>`, `<div class="two">${b('Bỏ lọc', 'clearF')}${b('Xem ' + listed().length + ' đơn', 'applyF', 'primary', 'id="fgo"')}</div>`, 'filter');
 
 /* ---------- Lịch giao ---------- */
 let DAY = today(), ALL = false, LATE = false;
