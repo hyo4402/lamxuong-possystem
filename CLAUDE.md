@@ -45,6 +45,7 @@ Từ 28/12/2026 đây là app chính. `index.html`, `lich.html`, `don.html`, `ba
 - Vẽ lại màn/tấm trượt phải qua `ve()` / `sheet(…, id)`: giữ ảnh cũ và không chạy lại hiệu ứng trượt.
 - Ảnh sản phẩm lấy từ `lh3…=w300-rj-l80` (`nhe()` trong `man.js`, `photo()` trong `sw.js`). **Phải có `-rj`**: ảnh gốc là PNG, để mặc định hay `-rw` thì mỗi tấm nặng 100-210KB thay vì ~22KB.
 - Báo cáo tính ngay trên máy (`tinhBC()`) nên bấm là hiện; `getDashboard` hỏi ngầm khi đơn thay đổi rồi thay số vào. `moi/tinhbc.js` **tự sinh từ `Report.gs`**: sửa phần tính ở đó thì chạy `node tools/tinhbc.js`.
+- Đơn mới trong `moi/` **luôn yêu cầu cọc**, chọn sẵn 50% (chủ shop chốt 29/12/2026): không có nút Không cọc / Đã nhận. Cọc tiền mặt ghi sau khi lưu, ở "Ghi nhận khách trả tiền".
 - Màu trong nút chọn chỉ là chữ từ cột Màu / Mẫu, không vẽ chấm màu. Ảnh của màu chỉ dùng khi màu đó có ảnh riêng (`ownImg`).
 - `comboCalc`, `loyaltyCalc`, `readQuick`, QR có bản sao trong `moi/`: sửa ở app cũ hay `Code.gs` thì sửa cả đây.
 

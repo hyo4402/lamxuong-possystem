@@ -20,8 +20,7 @@ const ACT = {
   maxPts() { D.diem = calcNew(D).maxPts; keep(); again(); },
   // giao hàng, tiền
   hen(n) { cur().hen = shift(today(), +n); keep(); again(); },
-  mode(i) { D.mode = ['', 'req', 'paid'][i]; if (D.mode && !D.pct && !D.coc) D.pct = 50; keep(); again(); },
-  pct(n) { if (!D.mode) D.mode = 'req'; D.pct = +n; if (!+n) D.coc = 0; keep(); again(); if (!+n) $('[data-field="coc"]').focus(); },
+  pct(n) { D.pct = +n; if (!+n) D.coc = 0; keep(); again(); if (!+n) $('[data-field="coc"]').focus(); },
   full() { E.coc = calcEdit(E, E.goc).tong; again(); },
   save() { save(); }, saveNoDate() { save(true); }, pickDate() { closeSheet(); const e = $('[data-field="hen"]'); e.scrollIntoView({ block: 'center' }); e.focus(); try { e.showPicker(); } catch (x) {} },
   reset() { if (!D.items.length && !D.sdt && !D.ten && !D.dc && !D.note) return ACT.fresh(); confirmBox('Làm lại từ đầu?', 'Các món và thông tin đang nhập sẽ bị xóa.', 'fresh', 'Xóa hết'); }, fresh() { D = newDraft(); NOTICE = CUS = ''; QS++; LK++; LS.del('moi_draft'); go('tao-don'); },

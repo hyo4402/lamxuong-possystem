@@ -129,12 +129,13 @@ window.addEventListener('popstate', () => render());
 WIDE.addEventListener('change', () => { if (route && !modal) again(); });
 
 /* ---------- Đơn đang nhập ---------- */
-const newDraft = () => ({ items: [], sdt: '', ten: '', dc: '', kenh: '', hen: '', note: '', tt: LISTS.THANH_TOAN[0], ship: 0, giam: 0, diem: 0, mode: '', pct: 0, coc: 0, rid: '', auto: {}, t: 0 });
+const newDraft = () => ({ items: [], sdt: '', ten: '', dc: '', kenh: '', hen: '', note: '', tt: LISTS.THANH_TOAN[0], ship: 0, giam: 0, diem: 0, mode: 'req', pct: 50, coc: 0, rid: '', auto: {}, t: 0 });
 let D = newDraft(), E = null, NOTICE = '', BUSY = false;   // E = bản đang sửa của đơn đã lưu
 { const d = LS.get('moi_draft', null); if (d && Date.now() - d.t < 12 * 36e5) D = { ...newDraft(), ...d }; else {   // đơn đang nhập dở bên app cũ thì mang sang
   const c = LS.get('pos_draft', null), f = c && c.f, coc = f ? num(f.coc) : 0;
-  if (f && Date.now() - c.t < 12 * 36e5 && ((c.cart || []).length || f.sdt || f.ten)) { D = { ...newDraft(), items: c.cart || [], sdt: f.sdt || '', ten: f.ten || '', dc: f.dc || '', kenh: f.kenh || '', hen: f.hen || '', note: f.note || '', tt: f.tt || LISTS.THANH_TOAN[0], ship: num(f.ship), giam: num(f.giam), diem: num(f.diem), mode: coc ? c.coc === 'paid' ? 'paid' : 'req' : '', coc, rid: c.rid || '', t: c.t }; if (LS.set('moi_draft', D)) LS.del('pos_draft'); }
+  if (f && Date.now() - c.t < 12 * 36e5 && ((c.cart || []).length || f.sdt || f.ten)) { D = { ...newDraft(), items: c.cart || [], sdt: f.sdt || '', ten: f.ten || '', dc: f.dc || '', kenh: f.kenh || '', hen: f.hen || '', note: f.note || '', tt: f.tt || LISTS.THANH_TOAN[0], ship: num(f.ship), giam: num(f.giam), diem: num(f.diem), pct: coc ? 0 : 50, coc, rid: c.rid || '', t: c.t }; if (LS.set('moi_draft', D)) LS.del('pos_draft'); }
 } }
+if (D.mode !== 'req') { D.mode = 'req'; if (!D.pct && !D.coc) D.pct = 50; }   // đơn nào cũng yêu cầu cọc; đơn nháp cũ còn để Không cọc / Đã nhận
 const cur = () => E || D;
 const tinh = () => E ? calcEdit(E, E.goc) : calcNew(D);
 function keep(rid) { if (E) return; if (!rid) D.rid = ''; D.t = Date.now(); LS.set('moi_draft', D); }
@@ -231,9 +232,9 @@ function tagHtml() {
   l.push(fmt(me.p) + ' điểm'); if (me.next && me.s) l.push('còn ' + money(me.next.min - me.s) + ' nữa lên ' + me.next.name);
   return `<p class="info">${l.map(esc).join(' · ')}</p>` + (me.p > 0 && c.maxPts ? `<div class="pair end"><div class="grow">${field('Dùng điểm (tối đa ' + fmt(c.maxPts) + ')', 'diem', D.diem, 'money', '0')}</div>${b('Dùng hết', 'maxPts')}</div>` : '');
 }
-const cocHtml = () => { const o = D, c = calcNew(o); return `<div class="pair"><h3>Tiền cọc</h3><b id="cocV">${money(c.canCoc || c.coc)}</b></div>${tabs(['Không cọc', 'Yêu cầu cọc', 'Đã nhận'], ['', 'req', 'paid'].indexOf(o.mode), 'mode')}
-  <div class="four">${[30, 50, 100, 0].map(n => b(n === 100 ? 'Đủ' : n ? n + '%' : 'Tự nhập', 'pct:' + n, 'btn ' + (o.mode && o.pct === n ? 'selected' : ''), `aria-pressed="${!!o.mode && o.pct === n}"`)).join('')}</div>
-  ${o.mode && !o.pct ? field('Số tiền cọc (đ)', 'coc', o.coc, 'money', 'Nhập tiền cọc') : ''}${o.mode === 'paid' ? '<p class="meta">Chỉ chọn "Đã nhận" khi khách đưa tiền mặt. Khách quét QR thì app tự ghi, chọn sẽ bị cộng 2 lần.</p>' : ''}`; };
+/* Khách đưa cọc tiền mặt: lưu đơn rồi bấm "Ghi nhận khách trả tiền" ở màn chi tiết */
+const cocHtml = () => `<div class="pair"><h3>Yêu cầu cọc</h3><b id="cocV">${money(calcNew(D).canCoc)}</b></div>
+  <div class="four">${[30, 50, 100, 0].map(n => b(n === 100 ? 'Đủ' : n ? n + '%' : 'Tự nhập', 'pct:' + n, 'btn ' + (D.pct === n ? 'selected' : ''), `aria-pressed="${D.pct === n}"`)).join('')}</div>${D.pct ? '' : field('Số tiền cọc (đ)', 'coc', D.coc, 'money', 'Nhập tiền cọc')}`;
 const pBan = () => `<div class="ban" ${BUSY ? 'inert' : ''}><section class="trai">${pShop(true)}</section><section class="phai">${pReview(true)}</section></div>`;
 function pReview(ban) {
   const o = cur(), c = tinh(), sua = !!E;
@@ -305,13 +306,13 @@ async function save(khongHen) {
   const o = D, sdt = normPhone(o.sdt), focus = k => { const e = $(`[data-field="${k}"]`); if (e) { e.scrollIntoView({ block: 'center' }); e.focus(); } };
   if (o.sdt.trim() && sdt.length !== 10) { focus('sdt'); return toast('Số điện thoại chưa đúng, cần 10 số', '', '', true); }
   if (!o.hen && !khongHen) return sheet('Chưa chọn ngày hẹn giao', '<p>Đơn không có ngày hẹn thì sẽ không hiện trong Lịch giao.</p>', `<div class="two">${b('Lưu không hẹn', 'saveNoDate')}${b('Chọn ngày', 'pickDate', 'primary')}</div>`);
-  if (o.mode && !o.pct && !o.coc) { focus('coc'); return toast('Nhập số tiền cọc, hoặc chọn Không cọc', '', '', true); }
+  if (o.mode && !o.pct && !o.coc) { focus('coc'); return toast('Nhập số tiền cọc', '', '', true); }
   closeSheet(); const c = calcNew(o);
   if (!o.rid) o.rid = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
   keep(true); BUSY = true; if (document.activeElement) document.activeElement.blur(); again();   // giữ rid: app bị tắt giữa chừng, bấm Lưu lại vẫn không tạo đơn trùng
   try {
     const bill = await api('createOrder', { customer: { sdt, ten: o.ten, dc: o.dc, kenh: o.kenh }, items: o.items.map(x => ({ sku: x.sku, qty: x.qty, price: x.price, note: x.note })), rid: o.rid,
-      giam: c.giam, diem: c.diem, ship: c.ship, coc: c.coc || c.canCoc, cocMode: o.mode === 'paid' ? 'paid' : 'req', tt: o.tt, hen: o.hen, note: o.note }, PIN);
+      giam: c.giam, diem: c.diem, ship: c.ship, coc: c.coc || c.canCoc, cocMode: 'req', tt: o.tt, hen: o.hen, note: o.note }, PIN);
     BUSY = false;
     bill.items.forEach(i => (comboSku(i.sku) || { parts: [i.sku] }).parts.forEach(k => { const p = bySku(k); if (p && tracked(p)) p.stock -= i.qty; })); buildGroups();
     if (bill.sdt) { if (bill.loyalty) LOY.map[bill.sdt] = bill.loyalty; const k = C.find(x => x.sdt === bill.sdt); if (k) k.sodon++; else C.push({ ma: bill.maKH, ten: bill.ten, sdt: bill.sdt, dc: bill.dc, kenh: bill.kenh, sodon: 1 }); }
